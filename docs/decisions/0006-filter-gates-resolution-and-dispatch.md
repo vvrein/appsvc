@@ -35,5 +35,10 @@ versions are never looked up, so they're unaffected. No shipped preset uses
 the release outside those keys; a test renders each of them under a
 non-svc block clause.
 
+A source the resolver fills (grafana's is empty in the preset, for pinned
+versions too) has no `{svc_target}` until the lookup runs. With the lookup
+skipped it stays literal as well, and the same check catches a block that
+uses it; before, it became an empty string (review #1, M9).
+
 Rejected: resolving such an instance anyway. That's a hidden exception to
 the rule, and the operator who filtered by block didn't ask for it.

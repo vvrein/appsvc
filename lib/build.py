@@ -339,11 +339,18 @@ def build_plan(ctx):
                            # "{install_dir}/venv" self-resolves the same way
                            # install_dir/svc.source do - see WHITEPAPER.md §5).
                            venv_dir=(settings.get("venv") or {}).get("dir", ""))
+        deferred = instance_name in selected and not resolve
+        if deferred and "source" in svc and not svc["source"]:
+            # A resolver fills this source (grafana's, pinned or latest), and
+            # the lookup is skipped: leave {svc_target} literal, so
+            # check_release_deferred catches a block that uses it, rather
+            # than hand it "".
+            del extra_scope["svc_target"]
         try:
             settings = expand(settings, extra_scope)
         except ValueError as exc:
             raise ValueError("appsvc:instances:{}: {}".format(instance_name, exc)) from None
-        if instance_name in selected and not resolve:
+        if deferred:
             check_release_deferred(settings, instance_name)
 
         unit_plans[instance_name] = systemd_plan(settings.get("systemd"), instance_name, settings.get("user"))

@@ -423,18 +423,18 @@ def expand_release_phase(settings, identity, context=None, defer_latest=False):
 def check_release_deferred(settings, instance_name):
     """Raise if expanded `settings` still hold a release placeholder outside
     the vars and the fetch-only svc keys: expand_release_phase deferred a
-    `latest` lookup, and a block that runs would render it unresolved."""
+    `latest` lookup (or build_plan left {svc_target} of a resolver-filled
+    source literal), and a block would render it unresolved."""
     found = []
     for key, value in settings.items():
         if key == VARS_KEY:
             continue
         if key == "svc" and isinstance(value, dict):
             value = {k: v for k, v in value.items() if k not in FETCH_ONLY_SVC_KEYS}
-        found += placeholder_paths(value, RELEASE_PLACEHOLDERS, key)
+        found += placeholder_paths(value, RELEASE_PLACEHOLDERS + ("svc_target",), key)
     if found:
         raise ValueError(
-            "appsvc:instances:{}: svc.version is latest and the block filter leaves out svc, so the "
-            "release is not resolved, but {} use{} a release placeholder ({}) - add svc to the "
-            "filter's block clause".format(
+            "appsvc:instances:{}: the block filter leaves out svc, so the release is not resolved, "
+            "but {} use{} a release placeholder ({}) - add svc to the filter's block clause".format(
                 instance_name, ", ".join(found), "s" if len(found) == 1 else "",
-                ", ".join("{" + name + "}" for name in RELEASE_PLACEHOLDERS)))
+                ", ".join("{" + name + "}" for name in RELEASE_PLACEHOLDERS + ("svc_target",))))

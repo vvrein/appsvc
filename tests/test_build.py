@@ -626,11 +626,24 @@ def test_a_deferred_latest_used_by_a_running_block_fails_the_render(lookups, ext
     instance = dict(LATEST, **extra)
     with pytest.raises(ValueError) as exc:
         _build({"instances": {"vm": instance}, "filter": "block: systemd config"})
-    assert str(exc.value).startswith("appsvc:instances:vm: svc.version is latest")
+    assert str(exc.value).startswith("appsvc:instances:vm: the block filter leaves out svc")
     assert path in str(exc.value) and "add svc to the filter's block clause" in str(exc.value)
     assert lookups == []
     _build({"instances": {"vm": instance}, "filter": "block: systemd config svc"})   # resolved: renders
     assert lookups != []
+
+
+@pytest.mark.parametrize("version", ["latest", "12.0.0"])
+def test_a_resolver_filled_source_leaves_svc_target_to_the_check(lookups, version):
+    # M9 of #1: grafana's source is filled by its resolver (pinned too); with
+    # svc filtered out, {svc_target} must not silently become "".
+    instance = {"preset": "grafana", "svc": {"version": version},
+                "config": {"x": {"name": "/etc/x.conf", "contents": "bin={svc_target}\n"}}}
+    with pytest.raises(ValueError, match=r"config\.x\.contents.*add svc to the filter"):
+        _build({"instances": {"g": instance}, "filter": "block: config"})
+    assert lookups == []
+    del instance["config"]
+    _build({"instances": {"g": instance}, "filter": "block: config"})   # unused: renders
 
 
 def test_a_deferred_check_spares_pinned_and_unselected_instances(lookups):
