@@ -61,29 +61,40 @@ def endpoint_id(url):
     return "appsvc_rabbitmq_{}_{}".format(_ID_UNSAFE.sub("_", parts.hostname.lower()), parts.port)
 
 
+def _redacted(url):
+    """`url` with any user name and password replaced: error text lands in
+    Salt's output and logs."""
+    scheme, sep, rest = url.partition("://")
+    netloc, slash, tail = rest.partition("/")
+    if "@" in netloc:
+        netloc = "***@" + netloc.rpartition("@")[2]
+    return scheme + sep + netloc + slash + tail
+
+
 def _check_url(path, url):
     if not isinstance(url, str) or not url:
         raise ValueError("{}: api_url is required (a non-empty string), got {!r}".format(path, url))
+    label = _redacted(url)
     try:
         parts = urllib.parse.urlsplit(url)
         port = parts.port
         host = parts.hostname
     except ValueError as exc:
-        raise ValueError("{}: api_url {!r} is not a valid URL: {}".format(path, url, exc)) from None
-    if any(char.isspace() for char in url):
-        raise ValueError("{}: api_url {!r} holds whitespace".format(path, url))
-    if parts.scheme not in ("http", "https"):
-        raise ValueError("{}: api_url {!r} must start with http:// or https://".format(path, url))
-    if not host:
-        raise ValueError("{}: api_url {!r} has no host name".format(path, url))
-    if not port:
-        raise ValueError("{}: api_url {!r} needs an explicit port (http://mq:15672, not http://mq): "
-                         "the state ID is built from it".format(path, url))
+        raise ValueError("{}: api_url {!r} is not a valid URL: {}".format(path, label, exc)) from None
     if "@" in parts.netloc:
         raise ValueError("{}: api_url {!r} must not hold a user name or password: use "
-                         "api_user and api_password".format(path, url))
+                         "api_user and api_password".format(path, label))
+    if any(char.isspace() for char in url):
+        raise ValueError("{}: api_url {!r} holds whitespace".format(path, label))
+    if parts.scheme not in ("http", "https"):
+        raise ValueError("{}: api_url {!r} must start with http:// or https://".format(path, label))
+    if not host:
+        raise ValueError("{}: api_url {!r} has no host name".format(path, label))
+    if not port:
+        raise ValueError("{}: api_url {!r} needs an explicit port (http://mq:15672, not http://mq): "
+                         "the state ID is built from it".format(path, label))
     if "?" in url or "#" in url:
-        raise ValueError("{}: api_url {!r} must not hold a query or a fragment".format(path, url))
+        raise ValueError("{}: api_url {!r} must not hold a query or a fragment".format(path, label))
     return url
 
 

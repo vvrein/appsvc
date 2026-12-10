@@ -499,7 +499,10 @@ def test_stats_ok_baseline_once_after_start(rc, sent):
                                                      "invalid port in 'https://localhost:abc'"),
     ({"rabbitmq": {"url": "http://h:99999"}}, "invalid port in 'http://h:99999'"),
     ({"rabbitmq": {"url": "http://:15672"}}, "no hostname in 'http://:15672'"),
-    ({"rabbitmq": {"url": "http://u:s3cret@h:x"}}, "invalid port in 'http://h:x'"),
+    # H9 of #1: credentials belong in user/password; the message hides them
+    ({"rabbitmq": {"url": "http://u:s3cret@h:x"}}, "must not hold a user name or password (use rabbitmq.user and rabbitmq.password): 'http://h:x'"),
+    ({"rabbitmq": {"url": "https://u:s3cret@h:15672"}}, "must not hold a user name or password (use rabbitmq.user and rabbitmq.password): 'https://h:15672'"),
+    ({"rabbitmq": {"auto_urls": ["http://u:p@127.0.0.1:15672"]}}, "rabbitmq.auto_urls[0]: must not hold a user name"),
     ({"rabbitmq": {"auto_urls": ["http://a:15672", "http://b:15672", "https://c:abc"]}},
      "rabbitmq.auto_urls[2]: invalid port in 'https://c:abc'"),
     ({"rabbitmq": {"auto_urls": ["http://a:15672", 5]}}, "rabbitmq.auto_urls[1]: must be an http(s):// URL"),
@@ -583,3 +586,42 @@ def test_restart_loop_alert_after_max_unclean_starts(rc, sent, tmp_path):
     rc.mark_clean_stop(path, state)
     asyncio.run(rc.track_start(config, path, False, now=8.0))
     assert len(sent) == 1               # a clean stop doesn't count
+
+
+def test_a_redirect_is_not_followed_with_the_credentials(rc):
+    # H9 of #1: urllib would resend Authorization to the redirect target.
+    seen = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):
+            seen.append((self.path, self.headers.get("Authorization")))
+            self.send_response(302)
+            self.send_header("Location", "/elsewhere")
+            self.end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        url = "http://127.0.0.1:{}".format(server.server_port)
+        with pytest.raises(rc.ApiError) as exc:
+            rc.fetch_queues(_config(rc, rabbitmq={"url": url}), rc.Endpoint(url))
+    finally:
+        server.shutdown()
+    assert exc.value.reason == "http_error" and "302" in str(exc.value)
+    assert [path for path, _ in seen] == ["/api/queues?columns=" + rc.QUEUE_COLUMNS]
+
+
+@pytest.mark.parametrize("url, loopback", [
+    ("https://127.0.0.1:15672", True), ("https://127.8.0.1:1", True), ("https://[::1]:15672", True),
+    ("https://localhost:15672", True), ("https://rmq.example:15672", False),
+    ("https://10.0.0.5:15672", False), ("https://localhost.example:1", False)])
+def test_only_loopback_auto_urls_skip_certificate_checks(rc, monkeypatch, url, loopback):
+    assert rc.is_loopback(url) is loopback
+    used = []
+    real = rc.unverified_context
+    monkeypatch.setattr(rc, "unverified_context", lambda: used.append(url) or real())
+    rc.find_endpoint(_config(rc, rabbitmq={"auto_urls": [url.rsplit(":", 1)[0] + ":9"], "timeout": 1}))
+    assert bool(used) is loopback

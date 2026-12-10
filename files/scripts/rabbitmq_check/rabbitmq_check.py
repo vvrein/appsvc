@@ -49,6 +49,7 @@ import argparse
 import asyncio
 import base64
 import http.client
+import ipaddress
 import json
 import logging
 import math
@@ -163,6 +164,9 @@ def _url_problem(value):
     parsed = urllib.parse.urlsplit(value)
     # userinfo (if any) hidden: the message lands in logs
     label = value.replace(parsed.netloc, parsed.netloc.rpartition("@")[2]) if "@" in parsed.netloc else value
+    if "@" in parsed.netloc:
+        return "must not hold a user name or password (use rabbitmq.user and rabbitmq.password): " \
+               "{!r}".format(label)
     if parsed.scheme not in ("http", "https"):
         return "must be an http(s):// URL, got {!r}".format(label)
     if not parsed.hostname:
@@ -291,6 +295,24 @@ class Endpoint:
         self.url, self.context = url.rstrip("/"), context
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """A redirect would resend the Authorization header to wherever it points
+    (urllib keeps it, even to another host): a 3xx is an http_error instead."""
+
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def is_loopback(url: str) -> bool:
+    host = urllib.parse.urlsplit(url).hostname or ""
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 def unverified_context():
     context = ssl.create_default_context()
     context.check_hostname = False
@@ -305,8 +327,8 @@ def _fetch_json(config: dict, endpoint: Endpoint, path: str):
         "Accept": "application/json", "Authorization": "Basic " + token,
     })
     try:
-        with urllib.request.urlopen(request, timeout=float(api["timeout"]),
-                                    context=endpoint.context) as response:
+        opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=endpoint.context), NoRedirect())
+        with opener.open(request, timeout=float(api["timeout"])) as response:
             body = response.read()
     except urllib.error.HTTPError as exc:
         if exc.code in (401, 403):
@@ -344,7 +366,9 @@ def find_endpoint(config: dict):
         return Endpoint(api["url"]), None
     failures, refused = [], None
     for url in api["auto_urls"]:
-        endpoint = Endpoint(url, unverified_context() if url.startswith("https:") else None)
+        # A loopback listener's certificate names no host it could match;
+        # anywhere else the certificate is verified as for a configured URL.
+        endpoint = Endpoint(url, unverified_context() if url.startswith("https:") and is_loopback(url) else None)
         try:
             overview = _fetch_json(config, endpoint, "/api/overview")
             if not isinstance(overview, dict) or "management_version" not in overview:
