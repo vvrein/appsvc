@@ -278,7 +278,7 @@ def test_docker_errors_name_the_instance_and_container():
 @pytest.mark.parametrize("appsvc, match", [
     ({"instances": {}, "typo": 1}, r"appsvc: unknown key\(s\) typo - allowed: instances, presets"),
     ({"instances": {}, "_ci_deploy_docker_v2": {}}, r"unknown key\(s\) _ci_deploy_docker_v2"),
-    ({"instances": {}, "ci_deploy_docker_full": "yes"}, "ci_deploy_docker_full must be true or false"),
+    ({"instances": {}, "ci_deploy_docker_full": "yes"}, "`ci_deploy_docker_full` must be true or false"),
 ])
 def test_top_level_appsvc_keys_are_checked(appsvc, match):
     with pytest.raises(ValueError, match=match):

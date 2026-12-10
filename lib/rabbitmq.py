@@ -18,7 +18,7 @@ Errors name the pillar path and the instances, never a password.
 import re
 import urllib.parse
 
-from salt://appsvc/lib/core.py import _check_unknown_keys
+from salt://appsvc/lib/core.py import _check_unknown_keys, flag
 
 ENDPOINT_KEYS = ("api_url", "api_user", "api_password")
 RABBITMQ_KEYS = ("manage", "defaults", "users", "vhosts")
@@ -127,12 +127,6 @@ def _grants(path, value):
     return result
 
 
-def _bool(path, key, value):
-    if not isinstance(value, bool):
-        raise ValueError("{}: {} must be true or false, got {!r}".format(path, key, value))
-    return value
-
-
 def rabbitmq_plan(section, instance):
     """Validate one instance's `rabbitmq` settings. Returns a list of
     endpoint dicts, one per distinct (api_url, api_user, api_password) used:
@@ -148,7 +142,7 @@ def rabbitmq_plan(section, instance):
     pillar path (rabbitmq:users:<user>:...)."""
     section = _mapping("rabbitmq", section)
     _unknown("rabbitmq", section, RABBITMQ_KEYS)
-    if not _bool("rabbitmq", "manage", section.get("manage", True)):
+    if not flag(section, "manage", True, "rabbitmq"):
         return []
     defaults = _mapping("rabbitmq:defaults", section.get("defaults"))
     _check_unknown_keys("rabbitmq", "defaults", defaults, ENDPOINT_KEYS)
@@ -171,7 +165,7 @@ def rabbitmq_plan(section, instance):
         entry = _mapping(path, entry)
         _check_unknown_keys("rabbitmq:users", name, entry, USER_KEYS)
         target, api_user = endpoint(path, entry)
-        absent = _bool(path, "absent", entry.get("absent", False))
+        absent = flag(entry, "absent", False, path)
         if name == api_user:
             raise ValueError("{}: the user is the api_user of its endpoint: appsvc does not manage the "
                              "login it uses (rotating or deleting it would lock the helper out)".format(path))
@@ -207,7 +201,7 @@ def rabbitmq_plan(section, instance):
         entry = _mapping(path, entry)
         _check_unknown_keys("rabbitmq:vhosts", name, entry, VHOST_KEYS)
         target, _ = endpoint(path, entry)
-        absent = _bool(path, "absent", entry.get("absent", False))
+        absent = flag(entry, "absent", False, path)
         if absent and name == "/":
             raise ValueError("{}: the default vhost \"/\" cannot be absent".format(path))
         target["vhosts"].append((name, "absent" if absent else "present"))

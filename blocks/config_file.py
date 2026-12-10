@@ -6,7 +6,7 @@ import json
 
 import yaml
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, deep_format, path_inside, sources_containing
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, deep_format, flag, path_inside, sources_containing
 
 # Renders the instance's config file(s) from `settings["config"]`, a dict of
 # named entries each describing one file. The entry's key is available as
@@ -111,9 +111,7 @@ def check_config(key, item):
         raise ValueError("config:{}: set exactly one of `contents` and `source`".format(key))
     # file.managed takes any truthy value as "show the diff": the string "false"
     # (a quoted Jinja result, say) would print the file's secrets.
-    if "show_changes" in item and not isinstance(item["show_changes"], bool):
-        raise ValueError("config:{}: `show_changes` must be true or false (a boolean), got {!r}".format(
-            key, item["show_changes"]))
+    flag(item, "show_changes", False, "config:{}".format(key))
     if "require" in item:
         require = item["require"]
         if not isinstance(require, list) or not all(isinstance(ref, str) and ref in CONFIG_REQUIRE
@@ -162,7 +160,7 @@ def config_files(plan, prefix, settings, source_refs=None, fetch_refs=()):
                       user=item.get("user", owner.get("name", "root")),
                       group=item.get("group", owner.get("group", owner.get("name", "root"))),
                       mode=item.get("mode", "644"),
-                      makedirs=item.get("makedirs", True))
+                      makedirs=flag(item, "makedirs", True, "config:{}".format(key)))
         # Passed to file.managed only when set (unset = salt's defaults).
         # check_cmd: salt writes the new contents to a temporary file in
         # tmp_dir (with the entry's owner and mode), runs check_cmd with that

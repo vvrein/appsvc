@@ -11,7 +11,7 @@ the pyobjects renderer parses), and tests load it through tests/conftest.py.
 import copy
 import re
 
-from salt://appsvc/lib/core.py import _MODE_RE, _check_unknown_keys, absolute_path, check_map_key, deep_format, merge
+from salt://appsvc/lib/core.py import _MODE_RE, _check_unknown_keys, absolute_path, check_map_key, deep_format, flag, merge
 
 
 # ── docker containers ────────────────────────────────────────────────────────
@@ -206,7 +206,7 @@ def docker_plan(docker, instance_name, config_keys=()):
     if not isinstance(docker, dict):
         raise ValueError("docker must be a mapping, got a {}".format(type(docker).__name__))
     _check_unknown_keys("instance {}".format(instance_name), "docker", docker, DOCKER_KEYS)
-    if not docker.get("manage", True):
+    if not flag(docker, "manage", True, "instance {}: docker".format(instance_name)):
         return []
     defaults = docker.get("defaults") or {}
     if not isinstance(defaults, dict):
@@ -225,12 +225,8 @@ def docker_plan(docker, instance_name, config_keys=()):
             raise ValueError("{}: must be a mapping, got a {}".format(where, type(entry).__name__))
         _check_unknown_keys("docker.containers", key, entry, CONTAINER_KEYS)
         merged = merge(defaults, entry)
-        delete = merged.get("delete", False)
-        if not isinstance(delete, bool):
-            raise ValueError("{}: `delete` must be true or false, got {!r}".format(where, delete))
-        ci_deploy_only = merged.get("ci_deploy_only", False)
-        if not isinstance(ci_deploy_only, bool):
-            raise ValueError("{}: `ci_deploy_only` must be true or false, got {!r}".format(where, ci_deploy_only))
+        delete = flag(merged, "delete", False, where)
+        ci_deploy_only = flag(merged, "ci_deploy_only", False, where)
         pull = merged.get("pull")
         if pull not in PULL_MODES:
             raise ValueError("{}: `pull` must be {}, got {!r}".format(where, " or ".join(PULL_MODES), pull))

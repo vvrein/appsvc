@@ -476,7 +476,7 @@ def split_dir_perms(settings):
         else:
             user.pop("home")
         settings["user"] = user
-    if home_perms and not user.get("manage"):
+    if home_perms and not flag(user, "manage", False, "user"):
         raise ValueError("user.home: group/mode need user.manage: true - appsvc only manages "
                          "the home of a user it manages")
     settings["_dir_perms"] = {"install_dir": install_perms, "home": home_perms}
@@ -498,7 +498,7 @@ def dir_perms(settings):
     result = {}
 
     home_perms = perms.get("home") or {}
-    if home_perms and user.get("manage"):
+    if home_perms and flag(user, "manage", False, "user"):
         result["home"] = dict({"name": user_home(user), "user": name, "group": group}, **home_perms)
 
     path = settings.get("install_dir")
@@ -561,7 +561,7 @@ def check_no_install_dir_used(settings, instance_name, units):
         if not unit.get("delete"):
             found += ["systemd.units.{}.{}".format(unit["key"], p)
                       for p in placeholder_paths(unit.get("sections"), _INSTALL_DIR_NAME)]
-    if (settings.get("venv") or {}).get("manage"):
+    if flag(settings.get("venv") or {}, "manage", False, "venv"):
         found.append("venv.manage")    # writes its requirements file into install_dir
     for key, value in settings.items():
         if key not in (VARS_KEY, "systemd", "venv", "_dir_perms"):
@@ -596,7 +596,7 @@ def check_dir_isolation(expanded):
     problems = []
     for instance_name, settings in sorted(expanded.items()):
         user = settings.get("user") or {}
-        if not user.get("manage"):
+        if not flag(user, "manage", False, "user"):
             continue
         name = user.get("name", "root")
         member_of = {user.get("group", name)} | set(user.get("groups") or [])
@@ -636,7 +636,7 @@ def check_svc_root_owned(expanded):
                             "installs".format(instance_name, entry["name"], entry["user"]))
             continue
         home = perms.get("home")
-        if not home and (settings.get("user") or {}).get("manage"):
+        if not home and flag(settings.get("user") or {}, "manage", False, "user"):
             user = settings["user"]
             home = {"name": user_home(user), "user": user.get("name", "root")}
         if home and home["user"] != "root":
@@ -833,3 +833,16 @@ def sources_containing(path, sources):
         if path_inside(path, target):
             found.append(key)
     return sorted(found)
+
+
+def flag(mapping, key, default, where):
+    """mapping[key] when it is a bool, `default` when the key is absent.
+    Anything else raises ValueError("<where>: `<key>` must be true or false
+    (a boolean), got <repr>"). No coercion: a quoted "false" or a {var}
+    placeholder (a string) would otherwise count as true."""
+    if key not in mapping:
+        return default
+    value = mapping[key]
+    if not isinstance(value, bool):
+        raise ValueError("{}: `{}` must be true or false (a boolean), got {!r}".format(where, key, value))
+    return value

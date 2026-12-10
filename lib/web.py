@@ -11,7 +11,7 @@ import fnmatch
 import posixpath
 import re
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, is_safe_key, deep_format, merge
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, flag, is_safe_key, deep_format, merge
 
 
 # ── php-fpm ───────────────────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ def normalize_php_pools(pools, instance_name, user_name, user_group, defaults=No
             "slow_log": slow_log,
             "slow_timeout": slow_timeout,
             "slow_trace_depth": slow_trace_depth,
-            "reload": bool(item.get("reload", True)),
+            "reload": flag(item, "reload", True, "php_fpm:pools:{}".format(name)),
             "config": config,
             "path": "/etc/php/{}/fpm/pool.d/{}.conf".format(version, name),
         })
@@ -423,13 +423,13 @@ def web_plan(settings, instance_name, blocks=None):
     if not enabled & {"nginx", "php_fpm", "logrotate"}:
         return {"vhosts": [], "pools": [], "rotation": None, "log_dirs": []}
     rotation = settings.get("logrotate") or {} if "logrotate" in enabled else {}
-    rotate = "logrotate" in enabled and rotation.get("manage", True)
+    rotate = "logrotate" in enabled and flag(rotation, "manage", True, "logrotate")
     # Empty unless nginx or rotation is selected. nginx and php_fpm go by
     # their lists (vhosts, pools); `manage: false` is "hands off"
     # (docs/usage/readme.md, "`manage` inconsistency").
     nginx = settings.get("nginx") or {} if "nginx" in enabled or rotate else {}
     vhosts = []
-    if nginx.get("manage", True):
+    if flag(nginx, "manage", True, "nginx"):
         vhosts = normalize_nginx_vhosts(nginx, instance_name)
 
     user = settings.get("user") or {}
@@ -437,7 +437,7 @@ def web_plan(settings, instance_name, blocks=None):
     group = user.get("group", name)
     php = settings.get("php_fpm") or {}
     pools = []
-    if php.get("manage", True) and ("php_fpm" in enabled or (vhosts and "nginx" in enabled) or rotate):
+    if flag(php, "manage", True, "php_fpm") and ("php_fpm" in enabled or (vhosts and "nginx" in enabled) or rotate):
         pools = normalize_php_pools(php.get("pools"), instance_name, name, group, php.get("defaults"))
 
     return {

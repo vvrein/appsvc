@@ -1,6 +1,6 @@
 # vim: set ft=python:
 
-from salt://appsvc/lib/core.py import check_map_key, dir_perms, user_home
+from salt://appsvc/lib/core.py import check_map_key, dir_perms, flag, user_home
 
 import shlex
 
@@ -133,7 +133,7 @@ def user_and_ssh(plan, prefix, settings):
     user = settings.get("user", {})
     ssh = settings.get("ssh", {})
 
-    if not user.get("manage", False):
+    if not flag(user, "manage", False, "user"):
         return [], []
 
     name, group, home = _manage_user(plan, prefix, user)

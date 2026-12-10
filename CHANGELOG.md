@@ -31,6 +31,11 @@ key and the fix. No known pillar does.
   no longer shows the password. The `rabbitmq_check` checker rejects
   credentials in `rabbitmq.url` / `auto_urls`, checks certificates of
   non-loopback auto-discovery URLs, and doesn't follow redirects.
+- Boolean keys (`manage`, `absent`, `recurse`, `once`, `delete`, `reload`,
+  `show_changes`, ...) accept only `true` / `false`. A quoted `"false"` used
+  to count as true; a `{var}` placeholder expands to a string, so use a
+  `{pillar:...}` whole-value reference to pass a bool. `svc.executable` is a
+  non-empty path or `false`, not `true`.
 
 Also changed, no action needed: SSH private keys and the `rabbitmq_check`
 config no longer print diffs; a dropped `auth_basic` file is removed only

@@ -37,6 +37,14 @@ A key appsvc doesn't know fails the render rather than being ignored:
   that used to be a placeholder before 0.2 and now belongs under `vars`);
 - a key inside a block's entry (a unit, container, vhost, pool, cron job, ...).
 
+## Boolean keys take only true/false
+
+Every on/off key (`manage`, `absent`, `recurse`, `once`, `delete`, `reload`,
+`show_changes`, ...) must be a YAML boolean. A quoted `"false"` or a `{var}`
+placeholder (which expands to a string) fails the render naming the key,
+instead of counting as true. To pass a bool through, use a `{pillar:...}`
+whole-value reference.
+
 ## Changes that keep the shape
 
 A changed default or behaviour doesn't fail the render. Those are in the

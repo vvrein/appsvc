@@ -3,7 +3,7 @@
 import posixpath
 import shlex
 
-from salt://appsvc/lib/core.py import deep_format, path_inside
+from salt://appsvc/lib/core.py import deep_format, flag, path_inside
 from salt://appsvc/lib/release.py import fetch_target, source_basename
 
 
@@ -222,6 +222,9 @@ def fetch_source(plan, prefix, settings, require=()):
     exec_parts = (svc.get("exec") or "").split(maxsplit=1)
     binary = exec_parts[0] if exec_parts else ""
     executable = svc.get("executable", binary)
+    if "executable" in svc and executable is not False and not (isinstance(executable, str) and executable):
+        raise ValueError("svc: `executable` must be a non-empty path or false, got {!r}".format(executable))
+    version_stamp = flag(svc, "version_stamp", False, "svc")
     # Root chowns and chmods it: only inside install_dir, which the guard
     # keeps in a root-owned chain (H2 of #1). Anywhere else, e.g. a venv
     # interpreter the service user owns, say executable: false.
@@ -247,7 +250,7 @@ def fetch_source(plan, prefix, settings, require=()):
             # user can replace it (it owns install_dir): run it as that user,
             # never as root (ADR 0023). The stamp check below only reads a file.
             check = run_as_user(deep_format(check, dict(file_scope, binary=binary)), owner.get("name"))
-        elif svc.get("version_stamp"):
+        elif version_stamp:
             stamp = shlex.quote(install_dir + "/.appsvc_version")
             check = 'test -f {stamp} && [ "$(cat -- {stamp})" = {tag} ]'.format(
                 stamp=stamp, tag=shlex.quote(tag))
@@ -264,7 +267,7 @@ def fetch_source(plan, prefix, settings, require=()):
         plan.add("cmd.run", sid + "_extract", **extract_kwargs)
         dependencies = [("cmd", sid + "_extract")]
         changed += dependencies
-    elif svc.get("version_stamp"):
+    elif version_stamp:
         raise ValueError(
             "svc.version_stamp requires svc.tar - there is no extract to stamp")
 
@@ -283,7 +286,7 @@ def fetch_source(plan, prefix, settings, require=()):
         dependencies = [("file", sid + "_executable")]
         changed += dependencies
 
-    if svc.get("version_stamp"):
+    if version_stamp:
         plan.add("file.managed", sid + "_version_stamp",
                  name=install_dir + "/.appsvc_version",
                  contents=tag, user="root", group="root", mode="644",

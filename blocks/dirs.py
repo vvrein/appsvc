@@ -2,7 +2,7 @@
 
 import shlex
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, dir_perms, path_inside, sources_containing
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, dir_perms, flag, path_inside, sources_containing
 
 
 DIR_KEYS = ("name", "user", "group", "mode", "makedirs", "recurse")
@@ -40,9 +40,9 @@ def normalize_dirs(dirs, user_name, user_group):
             "user": item.get("user", user_name),
             "group": item.get("group", user_group),
             "mode": mode,
-            "makedirs": bool(item.get("makedirs", True)),
+            "makedirs": flag(item, "makedirs", True, "dirs:{}".format(key)),
         }
-        if item.get("recurse", False):
+        if flag(item, "recurse", False, "dirs:{}".format(key)):
             kwargs["recurse"] = ["user", "group"]
         result.append((key, kwargs))
     return result

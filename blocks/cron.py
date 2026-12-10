@@ -1,6 +1,6 @@
 # vim: set ft=python:
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key
+from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, flag
 
 
 CRON_KEYS = ("schedule", "cmd", "user", "comment", "disabled", "absent")
@@ -55,7 +55,7 @@ def normalize_cron(cron, instance_name, default_user):
                   "identifier": cron_identifier(instance_name, key)}
         if item.get("cmd"):
             kwargs["name"] = item["cmd"]
-        if item.get("absent", False):
+        if flag(item, "absent", False, "cron:{}".format(key)):
             schedule = item.get("schedule")
             if schedule:
                 special = cron_schedule_kwargs(schedule).get("special")
@@ -71,7 +71,7 @@ def normalize_cron(cron, instance_name, default_user):
         kwargs.update(cron_schedule_kwargs(item["schedule"]))
         if item.get("comment"):
             kwargs["comment"] = item["comment"]
-        if item.get("disabled", False):
+        if flag(item, "disabled", False, "cron:{}".format(key)):
             kwargs["commented"] = True
         result.append((key, "present", kwargs))
     return result

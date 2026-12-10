@@ -18,7 +18,7 @@
 import yaml
 
 from salt://appsvc/compat.py import check_compat
-from salt://appsvc/lib/core.py import INSTALL_DIR_PLACEHOLDER, PILLAR_MISSING, check_map_key, minion_gate, pillar_gate, resolve_pillar_refs, append_at_path, check_dir_isolation, check_svc_root_owned, check_install_dir_set, check_layer_keys, check_no_install_dir_used, check_vars, collect_scrape_jobs, expand, join_args, merge_settings, parse_filter, select_instances, selected_blocks, split_dir_perms, user_home
+from salt://appsvc/lib/core.py import INSTALL_DIR_PLACEHOLDER, PILLAR_MISSING, check_map_key, minion_gate, pillar_gate, resolve_pillar_refs, append_at_path, check_dir_isolation, check_svc_root_owned, check_install_dir_set, check_layer_keys, check_no_install_dir_used, check_vars, collect_scrape_jobs, expand, flag, join_args, merge_settings, parse_filter, select_instances, selected_blocks, split_dir_perms, user_home
 from salt://appsvc/lib/release.py import check_release_deferred, expand_release_phase, fetch_target, normalize_osarch
 from salt://appsvc/lib/runtimes.py import RUNTIME_PLACEHOLDERS, runtime_paths
 from salt://appsvc/lib/systemd.py import check_unit_names, systemd_plan
@@ -71,7 +71,7 @@ def _deploy_request(request, expanded, docker_plans):
     `environment_file` variables need an `environment_file` to land in."""
     where = "appsvc:_ci_deploy_docker_v1"
     instance, key = request["instance"], request["container"]
-    if not ((expanded[instance].get("docker") or {}).get("manage", True)):
+    if not flag(expanded[instance].get("docker") or {}, "manage", True, "instance {}: docker".format(instance)):
         raise ValueError("{}: instance {!r} has docker.manage: false".format(where, instance))
     containers = {c["key"]: c for c in docker_plans[instance]}
     if key not in containers:
@@ -142,9 +142,7 @@ def build_plan(ctx):
     unknown = sorted(str(key) for key in (appsvc if isinstance(appsvc, dict) else {}) if key not in APPSVC_KEYS)
     if unknown:
         raise ValueError("appsvc: unknown key(s) {} - allowed: {}".format(", ".join(unknown), ", ".join(APPSVC_KEYS)))
-    deploy_full = cfg("ci_deploy_docker_full", False)
-    if not isinstance(deploy_full, bool):
-        raise ValueError("appsvc:ci_deploy_docker_full must be true or false, got {!r}".format(deploy_full))
+    deploy_full = flag(appsvc if isinstance(appsvc, dict) else {}, "ci_deploy_docker_full", False, "appsvc")
     request = check_ci_request(cfg("_ci_deploy_docker_v1")) if "_ci_deploy_docker_v1" in (appsvc or {}) else None
 
     # Operator-defined placeholders: appsvc:vars is the bottom settings layer, under

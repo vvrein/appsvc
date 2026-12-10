@@ -65,7 +65,7 @@ def test_manage_false_contributes_nothing_and_needs_no_credentials():
 
 @pytest.mark.parametrize("manage", ["yes", 1, None])
 def test_manage_must_be_a_bool(manage):
-    assert "manage must be true or false" in error({"manage": manage})
+    assert "`manage` must be true or false" in error({"manage": manage})
 
 
 def test_block_must_be_a_mapping():
@@ -211,8 +211,8 @@ def test_tags_must_be_a_list_of_non_empty_strings(tags):
 
 @pytest.mark.parametrize("absent", ["true", 1, None])
 def test_absent_must_be_a_bool(absent):
-    assert "absent must be true or false" in error(block(users={"app": {"absent": absent}}))
-    assert "absent must be true or false" in error(block(vhosts={"v": {"absent": absent}}))
+    assert "`absent` must be true or false" in error(block(users={"app": {"absent": absent}}))
+    assert "`absent` must be true or false" in error(block(vhosts={"v": {"absent": absent}}))
 
 
 def test_absent_user_is_planned():

@@ -3,6 +3,7 @@
 import shlex
 
 from salt://appsvc/blocks/script.py import run_script
+from salt://appsvc/lib/core.py import flag
 
 
 # Managed Python virtualenv for a Python-based daemon: blocks/venv.py hands
@@ -39,7 +40,7 @@ def python_venv(plan, prefix, settings, fetch_refs=()):
     trigger dispatch folds into the changed/watch contract."""
 
     venv = settings.get("venv") or {}
-    if not venv.get("manage", False):
+    if not flag(venv, "manage", False, "venv"):
         return []
 
     install_dir = settings["install_dir"]
@@ -82,9 +83,9 @@ def python_venv(plan, prefix, settings, fetch_refs=()):
         # One token with "=": a value starting with "--" would otherwise be
         # read by argparse as an option of its own.
         args.append("--pip-args=" + venv["pip_args"])
-    if venv.get("upgrade_pip", False):
+    if flag(venv, "upgrade_pip", False, "venv"):
         args.append("--upgrade-pip")
-    if not venv.get("recreate_on_change", True):
+    if not flag(venv, "recreate_on_change", True, "venv"):
         args.append("--no-recreate-on-change")
     extra = {}
     runas = (settings.get("user") or {}).get("name")

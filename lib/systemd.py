@@ -10,7 +10,7 @@ the pyobjects renderer parses), and tests load it through tests/conftest.py.
 import fnmatch
 import re
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, deep_format, merge, user_home
+from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, deep_format, flag, merge, user_home
 
 
 # ── systemd units ────────────────────────────────────────────────────────────
@@ -69,7 +69,7 @@ def systemd_plan(systemd, instance_name, user=None):
     if not isinstance(systemd, dict):
         raise ValueError("systemd must be a mapping, got {!r}".format(systemd))
     _check_unknown_keys("instance {}".format(instance_name), "systemd", systemd, SYSTEMD_KEYS)
-    if not systemd.get("manage", True):
+    if not flag(systemd, "manage", True, "instance {}: systemd".format(instance_name)):
         return []
     defaults = systemd.get("defaults") or {}
     if not isinstance(defaults, dict):
@@ -87,9 +87,7 @@ def systemd_plan(systemd, instance_name, user=None):
         if not isinstance(unit, dict):
             raise ValueError("{}: must be a mapping, got {!r}".format(where, unit))
         _check_unknown_keys("systemd.units", key, unit, SYSTEMD_UNIT_KEYS)
-        delete = unit.get("delete", False)
-        if not isinstance(delete, bool):
-            raise ValueError("{}: `delete` must be true or false, got {!r}".format(where, delete))
+        delete = flag(unit, "delete", False, where)
         merged = merge(defaults, unit)
         settle = merged.get("settle", 5)
         if isinstance(settle, bool) or not isinstance(settle, (int, float)) or not 0 <= settle <= 300:
