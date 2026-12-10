@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FORMULA_PATTERNS = ("compat.py", "init.sls", "lib/*.py", "blocks/*.py")
 SCRIPT_PATTERN = "files/scripts/*/*.py"
 EMIT_TEST = "tests/test_emit.py"
-COPY_IGNORE = shutil.ignore_patterns("__pycache__", ".pytest_cache", ".venv", "tools", "docs", "todos")
+COPY_IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", ".venv", "tools", "docs", "todos")
 REQUISITES = {"require", "watch", "onchanges", "onchanges_any"}
 COMPARISONS = {
     ast.Eq: "!=", ast.NotEq: "==", ast.Lt: "<=", ast.LtE: "<",
@@ -199,8 +199,9 @@ def main():
             shutil.copytree(ROOT, work, ignore=COPY_IGNORE)
             trees.put(work)
 
-        # Baselines: an unmutated tree must pass, and must really run tests
-        # (redis_check's are skipped without the redis package).
+        # Baselines: an unmutated tree must pass and skip nothing: a skipped
+        # test (redis_check's without the redis package) lets mutants survive
+        # unseen.
         work = trees.queue[0]
         for suite in dict.fromkeys(suite_for(case.path) for case in cases):
             try:
@@ -208,9 +209,10 @@ def main():
             except subprocess.TimeoutExpired:
                 print(f"Baseline timed out: {' '.join(suite)}", file=sys.stderr)
                 return 2
-            if baseline.returncode or " passed" not in summary(baseline.stdout):
+            if (baseline.returncode or " passed" not in summary(baseline.stdout)
+                    or " skipped" in summary(baseline.stdout)):
                 print(baseline.stdout, file=sys.stderr)
-                print(f"Baseline did not pass: {' '.join(suite)}", file=sys.stderr)
+                print(f"Baseline did not pass, or skipped tests: {' '.join(suite)}", file=sys.stderr)
                 return 2
             print(f"Baseline: {summary(baseline.stdout)}  [{' '.join(suite)}]", flush=True)
         print(f"Testing {len(cases)} mutations, {trees.qsize()} at a time.", flush=True)
