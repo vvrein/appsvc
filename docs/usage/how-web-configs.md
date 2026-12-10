@@ -11,7 +11,8 @@ Per vhost (`nginx.vhosts.<key>`) and per pool (`php_fpm.pools.<key>`):
    path>`. Nothing reads it there.
 2. The `appsvc-activate` helper (state `<...>_<key>_activate`) compares the
    staged file with the live one (and, for a vhost, the `sites-enabled`
-   link). Equal: no change, no test, no reload.
+   link). Equal, and its record says it finished activating these bytes
+   with this reload command: no change, no test, no reload.
 3. Otherwise it tests the **current** config first (`nginx -t`,
    `php-fpm<ver> -t`), copies the staged file live, creates the link, tests
    again and reloads (`nginx -s reload`, `systemctl reload php<ver>-fpm`;
@@ -19,6 +20,13 @@ Per vhost (`nginx.vhosts.<key>`) and per pool (`php_fpm.pools.<key>`):
 4. A failing test or reload puts the old file back (or removes a new one and
    its link) and fails the state with the command's output. No reload after
    that: the daemon still runs the old config. The next apply tries again.
+5. Before the first write it records the file as pending
+   (`/var/lib/appsvc/activate/`), and as done once the reload ran. A run
+   killed midway, or a host restart there, leaves the record pending: the
+   next apply tests and reloads even though live equals staged. A pool's
+   `reload: false` -> `true` likewise reloads once, though its file didn't
+   change. The first run after upgrading to this behaviour records the files
+   as they are, without a reload.
 
 ## Reading a failure
 
@@ -30,7 +38,8 @@ Per vhost (`nginx.vhosts.<key>`) and per pool (`php_fpm.pools.<key>`):
 
 ## `test=True`
 
-Reports "would activate" or "up to date". Nothing is run or touched, not even
+Reports "would activate", "would test and reload" (a pending record or a
+changed reload command) or "up to date". Nothing is run or touched, not even
 the test.
 
 ## What gates going live

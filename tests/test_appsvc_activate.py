@@ -48,6 +48,14 @@ class Env:
         return subprocess.run(cmd + list(extra), capture_output=True, text=True)
 
 
+@pytest.fixture(autouse=True)
+def state_dir(tmp_path, monkeypatch):
+    """The helper's persistent records; subprocesses inherit the variable."""
+    path = tmp_path / "state"
+    monkeypatch.setenv("APPSVC_ACTIVATE_STATE_DIR", str(path))
+    return path
+
+
 @pytest.fixture
 def env(tmp_path):
     return Env(tmp_path)
@@ -72,7 +80,8 @@ def test_new_file_and_link_activated(env):
 
 def test_second_run_is_a_noop(env):
     env.stage("new\n")
-    env.call()
+    env.call(env.mark("t"), env.mark("r"))
+    env.marker.unlink()
     proc = env.call(env.mark("t"), env.mark("r"))
     assert proc.returncode == 0 and result(proc)[0] is False
     assert env.ran() == []
@@ -229,7 +238,7 @@ def test_exception_after_the_live_write_restores(module, env, monkeypatch):
     message = str(err.value)
     assert "old config restored" in message and "RuntimeError: unexpected" in message
     assert env.live.read_text() == "old\n" and not env.link.exists()
-    monkeypatch.undo()
+    monkeypatch.setattr(module, "run", lambda command: (0, ""))
     assert _activate(module, env)[0] is True        # the next run activates, not "up to date"
 
 
@@ -325,3 +334,77 @@ def test_nginx_warn_lines_are_dropped_from_the_output(env):
     comment = result(proc)[1]
     assert proc.returncode == 1 and "[emerg] 1#1: unknown directive" in comment
     assert "[warn]" not in comment
+
+
+
+# ── the state record (H6, M13 of #1) ─────────────────────────────────────────
+def _records(state_dir):
+    return [json.loads(p.read_text()) for p in sorted(state_dir.glob("*.json"))]
+
+
+def test_a_run_killed_after_the_write_is_retested(env, state_dir):
+    # H6: SIGKILL between the live write and the reload runs no restore. The
+    # test command kills the helper (its parent) once the new bytes are live.
+    env.live.write_text("old\n")
+    env.stage("new\n")
+    kill = "grep -q new {} && kill -9 $PPID; true".format(shlex.quote(str(env.live)))
+    proc = env.call(kill, "true")
+    assert proc.returncode == -9 and env.live.read_text() == "new\n"
+    assert _records(state_dir)[0]["pending"] is True
+    proc = env.call(env.mark("t"), env.mark("r"))
+    changed, comment = result(proc)
+    assert proc.returncode == 0 and changed
+    assert "tested and reloaded" in comment and "an earlier activation did not finish" in comment
+    assert env.ran() == ["t", "t", "r"]
+    assert result(env.call(env.mark("t"), env.mark("r")))[0] is False      # settled now
+
+
+def test_a_pending_record_alone_retests_through_the_cli(env, state_dir):
+    env.stage("new\n")
+    env.call()
+    (record,) = state_dir.glob("*.json")
+    data = json.loads(record.read_text())
+    assert data["reload"] == "true" and data["live"] == str(env.live) and "pending" not in data
+    record.write_text(json.dumps({"pending": True}))
+    proc = env.call(env.mark("t"), env.mark("r"))
+    assert result(proc)[0] is True and env.ran() == ["t", "t", "r"]
+
+
+def test_switching_the_reload_command_on_reloads_once(env):
+    # M13: reload: false installed the config with `true` as the reload.
+    env.stage("pool\n")
+    env.call("true", "true")
+    proc = env.call(env.mark("t"), env.mark("r"))
+    changed, comment = result(proc)
+    assert changed and "the reload command changed" in comment and env.ran() == ["t", "t", "r"]
+    assert result(env.call(env.mark("t"), env.mark("r")))[0] is False
+
+
+def test_no_record_yet_is_taken_as_done_without_a_reload(env, state_dir):
+    # The first run of this helper version on a host with live configs.
+    env.stage("live\n")
+    env.live.write_text("live\n")
+    env.link.symlink_to(env.live)
+    proc = env.call(env.mark("t"), env.mark("r"))
+    assert result(proc) == (False, "{} is up to date".format(env.live)) and env.ran() == []
+    assert _records(state_dir)[0]["reload"] == env.mark("r")
+
+
+def test_dry_run_reports_a_pending_retest_and_writes_nothing(env, state_dir):
+    env.stage("new\n")
+    env.call()
+    (record,) = state_dir.glob("*.json")
+    record.write_text(json.dumps({"pending": True}))
+    proc = env.call(env.mark("t"), env.mark("r"), True, "--dry-run")
+    assert result(proc) == (True, "would test and reload {}: an earlier activation did not "
+                                  "finish".format(env.live))
+    assert env.ran() == [] and json.loads(record.read_text()) == {"pending": True}
+
+
+def test_a_failed_retest_keeps_the_record_pending(env, state_dir):
+    env.stage("new\n")
+    env.call()
+    (record,) = state_dir.glob("*.json")
+    record.write_text(json.dumps({"pending": True}))
+    proc = env.call("false")
+    assert proc.returncode == 1 and json.loads(record.read_text())["pending"] is True

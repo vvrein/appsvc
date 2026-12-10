@@ -40,7 +40,10 @@ key and the fix. No known pillar does.
   `{pillar:...}` whole-value reference to pass a bool. `svc.executable` is a
   non-empty path or `false`, not `true`.
 
-Also changed, no action needed: SSH private keys and the `rabbitmq_check`
+Also changed, no action needed: vhost and pool activation keeps a record in
+`/var/lib/appsvc/activate/`, so a run killed mid-activation, or a pool's
+`reload: false` -> `true`, tests and reloads on the next apply (the first
+apply after this update records the live files without reloading); SSH private keys and the `rabbitmq_check`
 config no longer print diffs; a dropped `auth_basic` file is removed only
 after the vhost without it is live; the docker helper fails (keeping its
 marker) when it can't reach the daemon instead of treating that as "no
