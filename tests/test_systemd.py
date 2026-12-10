@@ -171,3 +171,9 @@ def test_falsy_wrong_types_are_not_an_empty_systemd(value):
 
 def test_null_systemd_sections_are_empty():
     assert systemd_plan({"defaults": None, "units": None}, "crm") == []
+
+
+@pytest.mark.parametrize("name", ["example\n", "exa\nmple"])
+def test_unit_name_rejects_line_breaks(name):
+    with pytest.raises(ValueError, match="invalid unit `name`"):
+        systemd_plan(_sd({"main": {"name": name, "Service": {"ExecStart": "/bin/x"}}}), "crm")

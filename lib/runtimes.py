@@ -24,9 +24,9 @@ NVM_KEYS = ("versions", "rev", "dir", "repo", "build_pkgs")
 PYENV_KEYS = ("versions", "rev", "root", "repo", "build_pkgs")
 ENV_SH_KEYS = ("path", "profile")
 TOOL_KEYS = ("source", "source_hash", "target", "mode")
-_RUNTIME_PATH_RE = re.compile(r"^/[A-Za-z0-9_./-]+$")
-_NVM_VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]*$")
-_PYENV_VERSION_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]*$")
+_RUNTIME_PATH_RE = re.compile(r"/[A-Za-z0-9_./-]+")
+_NVM_VERSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._/-]*")
+_PYENV_VERSION_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 
 
 def runtime_layout(settings_user, home, instance_name):
@@ -104,7 +104,7 @@ def _runtime_paths(user_name, home, instance_name, nvm=None, pyenv=None, env_sh=
 
 def _runtime_path(what, key, path):
     """Absolute, shell-safe path (it is interpolated into double quotes)."""
-    if not isinstance(path, str) or not _RUNTIME_PATH_RE.match(path):
+    if not isinstance(path, str) or not _RUNTIME_PATH_RE.fullmatch(path):
         raise ValueError("{}: `{}` must be an absolute path of [A-Za-z0-9_./-] "
                          "characters, got {!r}".format(what, key, path))
     return path.rstrip("/") or "/"
@@ -118,7 +118,7 @@ def _runtime_versions(what, versions, version_re):
         if not isinstance(v, str):
             raise ValueError("{}:versions entry {!r} is not a string - quote it "
                              "(YAML 3.10 is the float 3.1, 20 is an int)".format(what, v))
-        if not version_re.match(v):
+        if not version_re.fullmatch(v):
             raise ValueError("{}:versions entry {!r} has characters outside {}".format(
                 what, v, version_re.pattern))
     if len({runtime_state_suffix(v) for v in versions}) != len(versions):

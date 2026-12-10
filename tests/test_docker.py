@@ -480,3 +480,9 @@ def test_falsy_wrong_types_are_not_an_empty_docker(value):
 def test_null_docker_sections_are_empty():
     assert docker_plan(None, "shop") == []
     assert docker_plan({"defaults": None, "containers": None}, "shop") == []
+
+
+@pytest.mark.parametrize("mode", ["0400\n", "04\n00"])
+def test_environment_file_mode_rejects_line_breaks(mode):
+    with pytest.raises(ValueError, match="target_mode must be a quoted octal"):
+        one({"image": "x", "environment_file": {"target": "/a", "target_uid": 1, "target_mode": mode}})

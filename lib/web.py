@@ -22,7 +22,7 @@ PHP_POOL_KEYS = ("version", "name", "user", "group", "listen", "listen_owner",
 PHP_LOG_KEYS = ("error", "slow", "slow_timeout", "slow_trace_depth")
 PHP_SLOW_TIMEOUT = 10        # seconds, when log.slow is set
 PHP_SLOW_TRACE_DEPTH = 0
-_PHP_DURATION_RE = re.compile(r"^[1-9]\d*[smhd]?$")
+_PHP_DURATION_RE = re.compile(r"[1-9]\d*[smhd]?")
 
 
 def _entry_defaults(section, defaults, allowed):
@@ -71,7 +71,7 @@ def _php_slow_log(key, log):
     timeout = log.get("slow_timeout", PHP_SLOW_TIMEOUT)
     if isinstance(timeout, bool) or not (
             (isinstance(timeout, int) and timeout > 0)
-            or (isinstance(timeout, str) and _PHP_DURATION_RE.match(timeout))):
+            or (isinstance(timeout, str) and _PHP_DURATION_RE.fullmatch(timeout))):
         raise ValueError("php_fpm.pools:{}: log.slow_timeout must be positive seconds or a "
                          "duration like \"5s\"/\"1m\", got {!r}".format(key, timeout))
     depth = log.get("slow_trace_depth", PHP_SLOW_TRACE_DEPTH)
@@ -80,7 +80,7 @@ def _php_slow_log(key, log):
                          "got {!r}".format(key, depth))
     return slow, "{}s".format(timeout) if isinstance(timeout, int) else timeout, depth
 PHP_DEFAULT_LISTEN = "/run/php/php{php_version}-fpm-{pool_name}.sock"
-_PHP_VERSION_RE = re.compile(r"^\d+\.\d+$")
+_PHP_VERSION_RE = re.compile(r"\d+\.\d+")
 
 
 def normalize_php_pools(pools, instance_name, user_name, user_group, defaults=None):
@@ -107,7 +107,7 @@ def normalize_php_pools(pools, instance_name, user_name, user_group, defaults=No
             raise ValueError("php_fpm.pools:{}: `version` is required and must be a quoted "
                              "string like \"8.3\" (quote it: YAML 8.10 would become 8.1), "
                              "got {!r}".format(key, version))
-        if not _PHP_VERSION_RE.match(version):
+        if not _PHP_VERSION_RE.fullmatch(version):
             raise ValueError("php_fpm.pools:{}: `version` must look like \"8.3\", "
                              "got {!r}".format(key, version))
 
@@ -337,7 +337,7 @@ def logrotate_plan(conf, php_pools, nginx_vhosts, user_name, user_group):
         raise ValueError("logrotate.frequency {!r} not one of {}".format(
             frequency, ", ".join(LOGROTATE_FREQUENCIES)))
     mode = conf.get("mode", "640")
-    if not isinstance(mode, str) or not re.match(r"^0?[0-7]{3}$", mode):
+    if not isinstance(mode, str) or not re.fullmatch(r"0?[0-7]{3}", mode):
         raise ValueError("logrotate.mode must be a quoted octal string like \"640\", got {!r}".format(mode))
     skip = conf.get("skip", ["/var/log/nginx/*.log"])
     if not isinstance(skip, list):

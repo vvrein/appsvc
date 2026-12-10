@@ -391,3 +391,16 @@ def test_acme_certificate_records_are_per_account_and_main_domain():
                             c={"names": ["c.example.com", "a.example.com"], "acme_account": "one"},
                             d={"names": ["a.example.com"]})
     check_web_ownership({"app": web_plan(settings, "app")})
+
+
+@pytest.mark.parametrize("suffix, middle", [("\n", ""), ("", "\n")])
+def test_web_validators_reject_line_breaks(suffix, middle):
+    def spoil(value):
+        return value + suffix if suffix else value[:1] + middle + value[1:]
+
+    with pytest.raises(ValueError, match="must look like"):
+        _pools({"a": {"version": spoil("8.3")}})
+    with pytest.raises(ValueError, match="slow_timeout"):
+        _pools({"a": {"version": "8.3", "log": {"slow": "/l/s.log", "slow_timeout": spoil("5s")}}})
+    with pytest.raises(ValueError, match="logrotate.mode"):
+        logrotate_plan({"mode": spoil("640")}, [], [], "u", "g")

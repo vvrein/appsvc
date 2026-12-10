@@ -418,7 +418,7 @@ def user_home(user):
 
 INSTALL_DIR_KEYS = ("name", "user", "group", "mode")
 HOME_KEYS = ("name", "user", "group", "mode")
-_MODE_RE = re.compile(r"^0?[0-7]{3}$")
+_MODE_RE = re.compile(r"0?[0-7]{3}")
 
 
 def _dir_spec(value, what, allowed, name_required=True):
@@ -435,7 +435,7 @@ def _dir_spec(value, what, allowed, name_required=True):
     if not value.get("name") and name_required:
         raise ValueError("{}: a mapping needs `name` (the path)".format(what))
     mode = value.get("mode")
-    if mode is not None and not (isinstance(mode, str) and _MODE_RE.match(mode)):
+    if mode is not None and not (isinstance(mode, str) and _MODE_RE.fullmatch(mode)):
         raise ValueError("{}.mode must be a quoted octal string like \"750\", got {!r} "
                          "(unquoted 0750 is the int 488 in YAML)".format(what, mode))
     perms = {key: value[key] for key in allowed if key != "name" and value.get(key) is not None}
@@ -661,12 +661,12 @@ def check_svc_root_owned(expanded):
 # {confname}, ~/.ssh/<key>, /etc/nginx/htpasswd/<name>), so each must be one
 # safe path component: no "/", and not "." or "..".
 
-_KEY_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
+_KEY_RE = re.compile(r"[A-Za-z0-9_.-]+")
 
 
 def is_safe_key(key):
     """True for a non-empty [A-Za-z0-9_.-]+ string other than "." and ".."."""
-    return isinstance(key, str) and bool(_KEY_RE.match(key)) and key not in (".", "..")
+    return isinstance(key, str) and bool(_KEY_RE.fullmatch(key)) and key not in (".", "..")
 
 
 def check_map_key(what, key):

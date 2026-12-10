@@ -135,7 +135,7 @@ def _environment_file(value, where):
         raise ValueError("{}.target_uid is required and must be a numeric uid, got {!r} (appsvc cannot "
                          "resolve a user name inside an image)".format(where, uid))
     mode = value.get("target_mode", "0400")
-    if not isinstance(mode, str) or not _MODE_RE.match(mode):
+    if not isinstance(mode, str) or not _MODE_RE.fullmatch(mode):
         raise ValueError("{}.target_mode must be a quoted octal string like \"0400\", got {!r} "
                          "(unquoted 0400 is the int 256 in YAML)".format(where, mode))
     source = absolute_path(value.get("source"), where + ".source")

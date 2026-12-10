@@ -26,7 +26,7 @@ SYSTEMD_DEFAULTS_KEYS = ("name", "scope", "settle") + SYSTEMD_SECTIONS
 SYSTEMD_UNIT_KEYS = ("name", "scope", "delete", "settle") + SYSTEMD_SECTIONS
 SYSTEMD_UNIT_DIR = "/etc/systemd/system"
 SYSTEMD_SCOPES = ("system", "user")
-_UNIT_NAME_RE = re.compile(r"^[A-Za-z0-9:_.-]+$")
+_UNIT_NAME_RE = re.compile(r"[A-Za-z0-9:_.-]+")
 _OTHER_UNIT_SUFFIXES = (".socket", ".timer", ".target", ".path", ".mount", ".automount",
                         ".swap", ".slice", ".scope", ".device")
 # A file in /etc/systemd/system overrides the packaged unit of the same name in

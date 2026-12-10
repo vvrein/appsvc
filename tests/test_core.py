@@ -982,3 +982,17 @@ def test_source_containment_normalizes_dot_segments():
     sources = {"app": {"target": "/srv/app"}}
     assert sources_containing("//srv/./app/config/../settings", sources) == ["app"]
     assert sources_containing("/srv/app/../other", sources) == []
+
+
+@pytest.mark.parametrize("value", ["example\n", "exa\nmple", "\n", "example\r\n"])
+def test_whole_string_validators_reject_line_breaks_in_core(value):
+    from appsvc_lib.core import _dir_spec, is_safe_key
+
+    assert is_safe_key("example") and not is_safe_key(value)
+    with pytest.raises(ValueError, match="invalid key"):
+        check_map_key("x", value)
+    assert _dir_spec({"name": "/a", "mode": "750"}, "d", ("name", "mode"))[1] == {"mode": "750"}
+    with pytest.raises(ValueError, match="quoted octal"):
+        _dir_spec({"name": "/a", "mode": "750" + value[-1]}, "d", ("name", "mode"))
+    with pytest.raises(ValueError, match="quoted octal"):
+        _dir_spec({"name": "/a", "mode": "7\n50"}, "d", ("name", "mode"))

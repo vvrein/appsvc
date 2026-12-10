@@ -213,3 +213,18 @@ def test_non_root_shell_env_stays_in_the_home(shell_env, key):
         runtime_plans(s)
     s["shell_env"] = {"path": "/home/helium/env/crm.sh", "profile": "/home/helium/.profile"}
     assert runtime_plans(s)["env_sh"]["owner"] == "helium"
+
+
+@pytest.mark.parametrize("bad", ["20\n", "2\n0"])
+def test_runtime_versions_and_paths_reject_line_breaks(bad):
+    layout = runtime_layout("root", "/root", "crm")
+    with pytest.raises(ValueError, match="nvm"):
+        nvm_plan(dict(NVM_BASE, versions=[bad]), layout, "root")
+    with pytest.raises(ValueError, match="pyenv"):
+        pyenv_plan(dict(PYENV_BASE, versions=[bad]), layout, "root")
+    path = "/opt/x\n" if bad.endswith("\n") else "/opt\n/x"
+    with pytest.raises(ValueError, match="absolute path"):
+        nvm_plan(dict(NVM_BASE, versions=["20"], dir=path), layout, "root")
+    with pytest.raises(ValueError, match="absolute path"):
+        pyenv_plan(dict(PYENV_BASE, versions=["3.8"], root=path), layout, "root")
+    nvm_plan(dict(NVM_BASE, versions=["20"], dir="/opt/x"), layout, "root")
