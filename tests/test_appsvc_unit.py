@@ -39,6 +39,9 @@ if verb == "show":
              **state["unit"])
     for k in args[args.index("-p") + 1].split(","):
         print("%s=%s" % (k, u[k]))
+    if state.get("after_show"):             # the unit changes between two queries
+        state["unit"].update(state.pop("after_show"))
+        json.dump(state, open(os.path.join(base, "state.json"), "w"))
 elif verb in ("restart", "start"):
     # what the unit looks like once started: healthy unless the test says otherwise
     state["unit"].update(state.get("after_start") or {"ActiveState": "active", "SubState": "running"})
@@ -73,10 +76,10 @@ class Env:
         self.state()
 
     def state(self, load="loaded", active="active", ufs="enabled", reload="no", version=252,
-              fail=(), reload_fixes=False, after_start=None, manager=True, **unit):
+              fail=(), reload_fixes=False, after_start=None, after_show=None, manager=True, **unit):
         (self.base / "state.json").write_text(json.dumps({
             "version": version, "manager": manager, "fail": list(fail), "reload_fixes": reload_fixes,
-            "after_start": after_start,
+            "after_start": after_start, "after_show": after_show,
             "unit": dict({"LoadState": load, "ActiveState": active, "UnitFileState": ufs,
                           "NeedDaemonReload": reload}, **unit)}))
 
@@ -525,6 +528,21 @@ def test_running_unit_with_past_restarts_is_healthy(env):
     env.state(NRestarts="7")                    # restarted long ago, running now: not ours to judge
     proc = env.call("reconcile", UNIT)
     assert result(proc) == (False, "enabled, active")
+
+
+@pytest.mark.parametrize("after, problem", [
+    ({"ActiveState": "inactive", "SubState": "dead", "Result": "success"},
+     "stopped since the first check (inactive, result: success)"),
+    ({"ActiveState": "failed", "SubState": "failed", "Result": "exit-code"}, "failed (result: exit-code)"),
+])
+def test_unit_that_stops_between_the_checks_is_unhealthy(env, after, problem):
+    # M15 of #1: active at the first query, so not started; the health query
+    # sees it gone. A clean exit must not read as healthy.
+    env.state(after_show=after)
+    proc = env.call("reconcile", UNIT)
+    assert proc.returncode == 1
+    assert problem in result(proc)[1]
+    assert env.mutating() == []
 
 
 def test_dry_run_skips_health(env):

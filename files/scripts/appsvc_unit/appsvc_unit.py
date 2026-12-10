@@ -202,6 +202,11 @@ class Unit:
         if started and active in ("inactive", "deactivating") and \
                 not (props["Type"] == "oneshot" and result == "success"):
             return "exited after start (result: {})".format(result)
+        if not started and active not in LIVE_STATES:
+            # It was live a moment ago (or we'd have started it): it stopped
+            # since, cleanly or not. A oneshot without RemainAfterExit= ends
+            # here too; systemd.units rejects those at render.
+            return "stopped since the first check ({}, result: {})".format(active, result)
         return None
 
     def unhealthy(self, problem):
@@ -267,7 +272,8 @@ class Unit:
                 except FileNotFoundError:
                     pass
         else:
-            problem = self.problem(self.query(HEALTH_PROPS), started=False)
+            props = dict(props, **self.query(HEALTH_PROPS))
+            problem = self.problem(props, started=False)
             if problem:
                 raise self.unhealthy(problem)
         if not self.changed:

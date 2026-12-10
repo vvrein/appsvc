@@ -133,6 +133,15 @@ def systemd_plan(systemd, instance_name, user=None):
             if not exec_start or not str(exec_start).strip():
                 raise ValueError("{}: Service.ExecStart is missing/empty - set it, mark the unit "
                                  "`delete: true`, or set systemd.manage: false".format(where))
+            # appsvc-unit starts any unit that isn't active: a oneshot that
+            # exits (no RemainAfterExit) would run again on every apply.
+            service = sections.get("Service") or {}
+            remain = service.get("RemainAfterExit")
+            if str(service.get("Type", "")).strip() == "oneshot" and not (
+                    remain is True or str(remain).strip().lower() in ("yes", "true", "on", "1")):
+                raise ValueError("{}: Service.Type oneshot needs Service.RemainAfterExit: \"yes\" - "
+                                 "without it the unit is inactive after its run and every apply "
+                                 "would start (run) it again".format(where))
         unit_dir = "{}/.config/systemd/user".format(user_home(user)) if scope == "user" else SYSTEMD_UNIT_DIR
         result.append({"key": key, "name": name, "scope": scope, "user": user_name, "delete": delete,
                        "settle": settle, "sections": sections, "path": "{}/{}.service".format(unit_dir, name)})

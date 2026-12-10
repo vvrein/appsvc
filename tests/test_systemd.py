@@ -66,10 +66,22 @@ def test_systemd_plan_delete_needs_no_execstart():
     ({"a": {"name": "same", "Service": {"ExecStart": "x"}},
       "b": {"name": "same.service", "delete": True}}, "both name unit same.service"),
     (["main"], "keyed map"),
+    ({"main": {"Service": {"ExecStart": "x", "Type": "oneshot"}}}, "needs Service.RemainAfterExit"),
+    ({"main": {"Service": {"ExecStart": "x", "Type": "oneshot", "RemainAfterExit": "no"}}},
+     "needs Service.RemainAfterExit"),
 ])
 def test_systemd_plan_fails_loud(units, match):
     with pytest.raises(ValueError, match=match):
         systemd_plan(_sd(units), "crm")
+
+
+@pytest.mark.parametrize("remain", ["yes", True, "true", "on", "1"])
+def test_oneshot_with_remain_after_exit_is_accepted(remain):
+    # M15 of #1: without it the unit is inactive after its run and every
+    # apply would start it again.
+    [unit] = systemd_plan(_sd({"main": {"Service": {"ExecStart": "x", "Type": "oneshot",
+                                                     "RemainAfterExit": remain}}}), "crm")
+    assert unit["sections"]["Service"]["Type"] == "oneshot"
 
 
 def test_systemd_plan_rejects_unknown_top_level_and_defaults_keys():
