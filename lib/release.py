@@ -12,6 +12,7 @@ import fcntl
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import tempfile
@@ -100,15 +101,24 @@ def _cache_path(cache_dir, url):
 
 
 def _read_cache_entry(path):
+    """The cache entry at `path`, or None when it is missing, unreadable or
+    not shaped {"at": <finite number>, "data": ...}. None is a miss: fetch, and
+    never a stale fallback."""
     try:
         with open(path, "r") as handle:
-            return json.load(handle)
+            entry = json.load(handle)
     except (IOError, OSError, ValueError):
         return None
+    if not isinstance(entry, dict) or "data" not in entry:
+        return None
+    at = entry.get("at")
+    if isinstance(at, bool) or not isinstance(at, (int, float)) or not math.isfinite(at):
+        return None
+    return entry
 
 
 def _cache_fresh(entry, ttl):
-    return isinstance(entry, dict) and (time.time() - entry.get("at", 0)) < ttl
+    return entry is not None and (time.time() - entry["at"]) < ttl
 
 
 def _atomic_write_json(path, payload):
