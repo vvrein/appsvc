@@ -94,6 +94,7 @@
    "group": "rt",
    "mode": "600",
    "contents": "KEY",
+   "show_changes": false,
    "require": [
     {
      "file": "appsvc_rt_ssh_dir"

@@ -3,8 +3,8 @@
 #
 # The preset reads the RabbitMQ admin name and password from pillar.
 #
-# Salt state inspection and password-rotation diffs can expose credentials.
-# Treat that output as sensitive, including during dry runs.
+# Salt state inspection (state.show_sls) still shows the password; the config
+# file's diff is suppressed. Treat that output as sensitive.
 # Keep auto discovery on loopback. For a remote broker, use the final HTTPS
 # URL directly because redirects can forward the Authorization header.
 #
@@ -55,6 +55,7 @@ config:
     name: "{install_dir}/{confname}"
     format: yaml
     mode: "600"     # holds the API password
+    show_changes: false   # ... so no diff in salt's output (a rotation would print it)
     contents:
       rabbitmq:
         user: "{rmq_user}"

@@ -639,3 +639,11 @@ def test_a_deferred_check_spares_pinned_and_unselected_instances(lookups):
     _build({"instances": {"vm": pinned}, "filter": "block: systemd"})
     _build({"instances": {"vm": dict(LATEST, **uses_tag), "shop": SHOP}, "filter": "name: shop; block: cron"})
     assert lookups == []
+
+
+def test_secret_bearing_files_emit_no_diff():
+    # H8 of #1: the rabbitmq_check preset's config holds the admin password.
+    pillar = {"rabbitmq": {"admin": {"name": "admin", "password": "s3cret"}}}
+    states = _build({"instances": {"rmq": {"preset": "rabbitmq_check"}}}, pillar=pillar)
+    config = [e for e in states if e["state"] == "file.managed" and "s3cret" in json.dumps(e["kwargs"])]
+    assert config and all(e["kwargs"].get("show_changes") is False for e in config)

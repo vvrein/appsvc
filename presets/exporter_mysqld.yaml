@@ -72,6 +72,7 @@ systemd:
 #         my.cnf:
 #           name: "{install_dir}/.my.cnf"
 #           mode: "600"
+#           show_changes: false     # holds a password: no diff in salt's output
 #           contents: |
 #             [client]
 #             user = exporter

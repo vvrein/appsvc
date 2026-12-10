@@ -86,7 +86,8 @@ def _manage_ssh(plan, prefix, ssh, name, group, home):
         pubkey_path = key_path + ".pub"
 
         refs.append(plan.add("file.managed", sid + "_key_" + key_name, name=key_path, user=name, group=group,
-                             mode="600", contents=key, require=[("file", sid + "_dir")]))
+                             mode="600", contents=key, show_changes=False,   # a private key: no diff
+                             require=[("file", sid + "_dir")]))
         plan.add("cmd.run", sid + "_pubkey_" + key_name,
                  name=pubkey_write(key_path), cwd=ssh_dir, runas=name,
                  unless=pubkey_matches(key_path),
