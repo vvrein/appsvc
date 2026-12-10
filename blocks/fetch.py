@@ -222,6 +222,14 @@ def fetch_source(plan, prefix, settings, require=()):
     exec_parts = (svc.get("exec") or "").split(maxsplit=1)
     binary = exec_parts[0] if exec_parts else ""
     executable = svc.get("executable", binary)
+    # Root chowns and chmods it: only inside install_dir, which the guard
+    # keeps in a root-owned chain (H2 of #1). Anywhere else, e.g. a venv
+    # interpreter the service user owns, say executable: false.
+    if executable and not (executable.startswith("/") and path_inside(executable, install_dir)):
+        raise ValueError("svc.executable {!r}{} is outside install_dir {}: root would set its owner "
+                         "and mode there. Point it inside install_dir, or set svc.executable: false "
+                         "(e.g. when exec runs a venv's interpreter)".format(
+                             executable, "" if "executable" in svc else " (exec's first word)", install_dir))
 
     tar = svc.get("tar")
     if tar is not None:

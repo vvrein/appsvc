@@ -1,3 +1,4 @@
+import re
 import pytest
 
 from appsvc_blocks.fetch import archive_path, chain_check_command, chain_guard, fetch_kind, fetch_source, run_as_user, tar_extract_command
@@ -216,3 +217,21 @@ def test_data_dirs_must_not_contain_a_file_kind_target():
         fetch_source(Plan(), ["t"], {"type": "t", "install_dir": "/opt/t", "user": {"name": "root"},
                                      "svc": {"kind": "file", "source": "salt://x/a.py",
                                              "target": "/opt/t/bin/a.py", "data_dirs": ["/opt/t/bin"]}})
+
+
+@pytest.mark.parametrize("svc, words", [
+    ({"exec": "/home/t/venv/bin/python /opt/t/a"}, "(exec's first word)"),
+    ({"executable": "/usr/local/bin/a"}, "is outside install_dir"),
+    ({"executable": "bin/a"}, "is outside install_dir"),
+    ({"executable": "/opt/t/../x"}, "is outside install_dir"),
+])
+def test_executable_outside_install_dir_fails_the_render(svc, words):
+    # H2 of #1: root sets the owner and mode of `executable`.
+    with pytest.raises(ValueError, match=r"svc.executable .*{}.*set svc.executable: false".format(re.escape(words))):
+        _plan(svc)
+
+
+def test_executable_false_or_inside_install_dir_renders():
+    states = _plan({"exec": "/home/t/venv/bin/python /opt/t/a", "executable": False})
+    assert "t_executable" not in states
+    assert _plan({"executable": "/opt/t/b"})["t_executable"]["name"] == "/opt/t/b"

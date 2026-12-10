@@ -241,7 +241,8 @@ appsvc:
       #   version_stamp: false  # optional, default false; true: {install_dir}/
       #                         # .appsvc_version records the extracted tag
       #   executable: "{install_dir}/app"   # optional, default: exec's first token;
-      #                         # false for none
+      #                         # false for none. Must lie in install_dir (root sets
+      #                         # its owner and mode): set false when exec runs a venv
       #   # kind: file only -
       #   target: "{install_dir}/<basename of source>"   # optional, default shown
       #   mode: "755"           # optional, default "755"
