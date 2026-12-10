@@ -444,3 +444,14 @@ def test_an_unreachable_daemon_fails_and_keeps_the_marker(env, command):
     assert proc.returncode == 1 and "Cannot connect to the Docker daemon" in result(proc)["comment"]
     assert env.marker("shop-app").exists()
     assert not [c for c in env.calls() if c[0] in ("stop", "rm", "rename", "start")]
+
+
+def test_the_replacement_marker_survives_a_reboot(monkeypatch):
+    # Not /run: after a reboot docker restarts the old container and nothing
+    # would mark the replacement again (ADR 0027 amendment).
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("appsvc_docker_mod", SCRIPT)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    monkeypatch.delenv("APPSVC_DOCKER_STATE_DIR", raising=False)
+    assert mod.state_dir() == "/var/lib/appsvc/docker"

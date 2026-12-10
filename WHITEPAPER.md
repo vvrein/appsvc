@@ -383,7 +383,7 @@ for the area you are changing; open items live in `docs/TODO.md`.
 - [0024](docs/decisions/0024-htpasswd-hashed-at-render.md): `auth_basic` manages the whole htpasswd file, hashed (`$6$`) at render.
 - [0025](docs/decisions/0025-web-configs-staged-and-rolled-back.md): nginx vhosts and php-fpm pools are staged, swapped in, tested and rolled back on failure. A persistent record makes an interrupted activation or a changed reload command retest (amendment).
 - [0026](docs/decisions/0026-filtered-apply-assumes-the-checkout-exists.md): a filtered apply assumes the checkout exists; writes inside a skipped source are not guarded (won't fix, for now).
-- [0027](docs/decisions/0027-docker-block.md): Docker containers via `docker_container.running`; pulls, credentials and pending replacements by the `appsvc_docker` helper; `ci_deploy_only` containers deploy only by request.
+- [0027](docs/decisions/0027-docker-block.md): Docker containers via `docker_container.running`; pulls, credentials and pending replacements by the `appsvc_docker` helper; `ci_deploy_only` containers deploy only by request. The replacement marker lives in /var/lib, surviving a reboot (amendment).
 - [0028](docs/decisions/0028-acme-issued-by-appsvc-acme.md): ACME certificates via the `appsvc_acme` helper and the account's `acme_local.sh`; renewals reload nginx; certs issued elsewhere are installed to appsvc's paths.
 - [0029](docs/decisions/0029-only-on-minion-gate.md): `only_on_minion` is an instance gate, evaluated first, not a per-block placement key.
 - [0030](docs/decisions/0030-rabbitmq-block.md): RabbitMQ resources are an independent block: merged across instances, one helper call per endpoint, no requisites.
