@@ -2,7 +2,8 @@
 
 - Status: accepted, 2026-12-05
 - Where: `blocks/nginx_vhost.py` (`sha512_crypt`, `htpasswd_salt`, `htpasswd_contents`), `lib/web.py` (validation)
-- Fixes: items 2 and 35 of `codex-codecheck.md`
+- Fixes: two findings of an earlier external review, not kept in the repo; the
+  defects are described under Context
 
 ## Context
 

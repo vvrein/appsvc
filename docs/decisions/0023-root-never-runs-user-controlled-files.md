@@ -2,7 +2,8 @@
 
 - Status: accepted, 2026-12-05
 - Where: `blocks/fetch.py`, `blocks/venv.py`, `lib/core.py` (`check_svc_root_owned`, `HOME_KEYS`), `presets/*.yaml`
-- Fixes: item 1 of `codex-codecheck.md`
+- Fixes: a finding of an earlier external review, not kept in the repo; the
+  defect is described under Context
 
 ## Context
 

@@ -251,7 +251,6 @@ def check_layer_keys(instances, presets):
 
 # ── merge ─────────────────────────────────────────────────────────────────────
 # Deep dict merge for the defaults -> preset -> instance layering.
-# Generalizes salt.defaults.merge calls scattered through exporter/macro.jinja.
 
 
 def merge(*layers):

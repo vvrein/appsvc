@@ -4,9 +4,9 @@ from salt://appsvc/blocks/script.py import activate_staged, staged_path
 from salt://appsvc/lib/web.py import pool_log_dirs
 
 def render_php_pool(pool):
-    """Render one normalized pool to a pool.d file body (same shape as
-    app/files/php-generic/pool.conf). error_log / slowlog lines only when set;
-    `config` is appended verbatim after a blank line; ends with a newline."""
+    """Render one normalized pool to a pool.d file body. error_log / slowlog
+    lines only when set; `config` is appended verbatim after a blank line;
+    ends with a newline."""
     lines = [
         "[{}]".format(pool["name"]),
         "user = {}".format(pool["user"]),

@@ -2,7 +2,8 @@
 
 - Status: accepted, 2026-12-05
 - Where: `files/scripts/appsvc_activate/appsvc_activate.py`, `blocks/script.py` (`activate_staged`), `blocks/nginx_vhost.py`, `blocks/php_fpm.py`
-- Fixes: item 5 of `codex-codecheck.md`
+- Fixes: a finding of an earlier external review, not kept in the repo; the
+  defect is described under Context
 
 ## Context
 

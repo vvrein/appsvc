@@ -3,7 +3,8 @@
 - Status: accepted (won't fix, for now), 2026-12-05
 - Where: `lib/dispatch.py` (`source_refs` is `{}` when `sources` is filtered
   out), `blocks/config_file.py`, `blocks/dirs.py:log_dirs`
-- Answers: item 16 of `codex-codecheck.md`
+- Answers: a finding of an earlier external review, not kept in the repo; the
+  defect is described under Context
 
 ## Context
 
