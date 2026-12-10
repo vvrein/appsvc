@@ -47,8 +47,11 @@ or run time:
   exit code 2 naming the version (Debian 11 and Ubuntu 20.04 are EOL: upgrade the OS);
 - a non-root `user.name`;
 - no `Service.User` / `Service.Group` (meaningless in a user manager);
-- `Install.WantedBy: default.target`: `multi-user.target` is rejected, with no automatic
-  translation, so an instance relying on `defaults.yaml`'s value must override it;
+- `Install.WantedBy` naming a target of the user manager, usually `default.target`.
+  `multi-user.target`, as the whole value or as a list item, fails the render, with no
+  automatic translation, so an instance relying on `defaults.yaml`'s value must override
+  it. Nothing else is checked: a space-separated string holding `multi-user.target`, or
+  another system-only target, renders and the unit never starts at login or boot;
 - linger is enabled automatically (`loginctl enable-linger`) on `reconcile`, never by `delete`.
   `delete` acts on whether the user manager is running, not on linger: it stops and disables
   the unit through a running manager, and removes the file and its enablement links offline
