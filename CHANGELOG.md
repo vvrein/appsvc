@@ -11,6 +11,33 @@ recognises the old shape itself, which says more than a version number could.
 
 ## 0.2
 
+### Changed: stricter render checks from review #1
+
+Nothing to change in a pillar that renders today unless it does one of the
+following; each now fails the render (or the apply, for the guard) naming the
+key and the fix. No known pillar does.
+
+- A docker container `name` ending in `.appsvc-old` (reserved for the copy a
+  replacement keeps).
+- For an archive `svc`: `executable` (default: `exec`'s first word) outside
+  `install_dir`; set `svc.executable: false` when `exec` runs a venv's
+  interpreter. A `svc.data_dirs` entry containing `install_dir` (or a
+  `kind: file` target).
+- The root-chain guard also checks the download cache (`cache_dir`) and
+  `svc.move.dst`'s directory, and the download waits for it.
+- For a non-root instance: `shell_env.path` or `shell_env.profile` outside its
+  home.
+- rabbitmq: `api_url` with `user:password@` was already rejected; the error
+  no longer shows the password. The `rabbitmq_check` checker rejects
+  credentials in `rabbitmq.url` / `auto_urls`, checks certificates of
+  non-loopback auto-discovery URLs, and doesn't follow redirects.
+
+Also changed, no action needed: SSH private keys and the `rabbitmq_check`
+config no longer print diffs; a dropped `auth_basic` file is removed only
+after the vhost without it is live; the docker helper fails (keeping its
+marker) when it can't reach the daemon instead of treating that as "no
+container". Golden snapshots changed for these; no restart follows.
+
 ### Changed: a `block:` filter without `svc` skips the `latest` lookup
 
 Nothing to change in pillar. `filter: "block: rabbitmq"` (or any block clause
