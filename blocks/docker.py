@@ -140,10 +140,10 @@ def docker(plan, prefix, settings, containers, require=None, config_refs=None, d
                        # pre command, dir, config) would only make _restore undo it.
                        require=_unique(([mark] if mark else []) + [pull] + ([envfile] if envfile else []) + watch
                                        + require))
-        gate = replace or envfile
+        # An env file makes the container pending, so _replace already waits for it.
         ref = plan.add("docker_container.running", sid,
                        name=container["name"], image=container["image"], **container["salt"],
-                       require=_unique([pull] + ([gate] if gate else []) + require))
+                       require=_unique([pull] + ([replace] if replace else []) + require))
         emitted.append(ref)
         if pending:
             # _replace kept the old container stopped as <name>.appsvc-old: removed once

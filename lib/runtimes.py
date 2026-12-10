@@ -234,8 +234,6 @@ def normalize_tools(tools, layout, user_name, user_group):
     result = []
     for key, item in tools.items():
         check_map_key("tools", key)
-        if key in (".", ".."):
-            raise ValueError("tools: invalid key {!r}".format(key))
         if not isinstance(item, dict):
             raise ValueError("tools:{}: must be a mapping, got {!r}".format(key, item))
         _check_unknown_keys("tools", key, item, TOOL_KEYS)
