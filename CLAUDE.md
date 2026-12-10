@@ -9,7 +9,7 @@ Keep this file short. It says where things are, not how they work.
 | Pillar keys, defaults, examples | `pillar.example` (every key), `docs/usage/` (`readme.md` there is the index) |
 | How the code works now | `WHITEPAPER.md` (§3 edge/plan/emit, §4 pipeline, §6 dispatch contract) |
 | Why something is the way it is | `docs/decisions/NNNN-*.md`, one per decision, indexed in WHITEPAPER §10. Read the one for the area you change; don't relitigate without it |
-| Open work | `docs/TODO.md` (open items only), plans in `docs/todos/` |
+| Open work | GitHub issues of vvrein/appsvc (`gh issue list`); a plan lives in its issue |
 | Operator-facing changes, migrations | `CHANGELOG.md` |
 | Adding a block or app-specific logic | `docs/extending-with-app-blocks.md` |
 | Touching `init.sls`, a `salt://` import, or anything shared between imported files | `docs/pitfalls.md` (traps pytest can't see; add an entry when a bug teaches one) |
@@ -41,6 +41,6 @@ Don't read every document up front. Open the one the task needs.
 - Mutation tests: `just mutants [file[:function]]` (usage in
   `tools/mutation_test.py`).
 - Every new pillar key goes into `pillar.example` (a test checks it).
-- A finished TODO item is deleted. A decision worth keeping becomes a new ADR
+- A finished issue is closed. A decision worth keeping becomes a new ADR
   (context, decision, rejected alternatives, consequences) plus one index line
   in WHITEPAPER §10.

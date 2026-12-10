@@ -69,7 +69,7 @@ can modify.**
   `data_dirs`.
 - App-style instances (sources, config, no `svc`) keep a user-owned
   `install_dir`: after this change root executes nothing there. Root *writes*
-  into such directories remain open (TODO.md).
+  into such directories remain open ([issue #9](https://github.com/vvrein/appsvc/issues/9)).
 
 ## Rejected alternatives
 

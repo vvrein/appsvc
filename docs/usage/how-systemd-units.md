@@ -27,7 +27,7 @@ fails the run: unmask it by hand.
 `Type: oneshot` needs `RemainAfterExit: "yes"`, or the render fails: reconcile starts any
 unit that isn't active, so a oneshot that ends inactive would run again on every apply.
 For a job that should run on a schedule, use cron (timer-driven jobs are planned in
-`docs/todos/2026-12-04-systemd-timers.md`). `static`/`indirect` units are not enabled.
+[issue #13](https://github.com/vvrein/appsvc/issues/13)). `static`/`indirect` units are not enabled.
 
 Salt's `stateful` mode parses the script's stdout, one JSON object (`{"changed": true|false, "comment": "..."}`);
 step logs go to stderr. Under `test=True`, `_mark` shows *would mark restart pending* and

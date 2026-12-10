@@ -39,7 +39,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FORMULA_PATTERNS = ("compat.py", "init.sls", "lib/*.py", "blocks/*.py")
 SCRIPT_PATTERN = "files/scripts/*/*.py"
 EMIT_TEST = "tests/test_emit.py"
-COPY_IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", ".venv", "tools", "docs", "todos")
+COPY_IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", ".venv", "tools", "docs")
 REQUISITES = {"require", "watch", "onchanges", "onchanges_any"}
 COMPARISONS = {
     ast.Eq: "!=", ast.NotEq: "==", ast.Lt: "<=", ast.LtE: "<",

@@ -68,4 +68,4 @@ Everything else about using it: [docs/usage/readme.md](docs/usage/readme.md).
 - [WHITEPAPER.md](WHITEPAPER.md): how it works inside, for maintainers.
 - [docs/decisions/](docs/decisions/): why it works this way, one decision per
   file.
-- [docs/TODO.md](docs/TODO.md): planned work.
+- [Issues](https://github.com/vvrein/appsvc/issues): planned work.
