@@ -3,7 +3,6 @@ from collections import OrderedDict
 import pytest
 
 from appsvc_lib.core import (
-    PILLAR_MISSING,
     minion_gate,
     pillar_gate,
     resolve_pillar_refs,
@@ -830,11 +829,11 @@ PILLAR = {"rabbitmq": {"admin": {"name": "root", "password": "p@ss{w}rd ${X} {{y
           "tricky": "a{name}b"}
 
 
-def _lookup(path):
+def _lookup(path, missing):
     value = PILLAR
     for key in path.split(":"):
         if not isinstance(value, dict) or key not in value:
-            return PILLAR_MISSING
+            return missing
         value = value[key]
     return value
 

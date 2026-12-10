@@ -8,7 +8,6 @@ import os
 import pytest
 
 from appsvc_lib.build import build_plan
-from appsvc_lib.core import PILLAR_MISSING
 from appsvc_lib.plan import normalize
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -43,11 +42,11 @@ class Log:
 def _build(appsvc, pillar=None, log=None):
     pillar = dict(pillar or {}, appsvc=appsvc)
 
-    def pillar_lookup(path):
+    def pillar_lookup(path, missing):
         pointer = pillar
         for part in path.split(":"):
             if not isinstance(pointer, dict) or part not in pointer:
-                return PILLAR_MISSING
+                return missing
             pointer = pointer[part]
         return pointer
 
@@ -115,7 +114,7 @@ def test_block_errors_name_the_instance_and_entry(section, entry, error):
 
 def test_missing_subtree_is_an_empty_plan():
     assert _build({}) == []
-    assert build_plan({"appsvc": None, "pillar_lookup": lambda path: PILLAR_MISSING, "grains": GRAINS,
+    assert build_plan({"appsvc": None, "pillar_lookup": lambda path, missing: missing, "grains": GRAINS,
                        "load_file": load_file, "log": Log()}) == []
 
 

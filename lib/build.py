@@ -8,7 +8,7 @@
 #
 # ctx:
 #   appsvc          the `appsvc` pillar subtree ({} when there is none)
-#   pillar_lookup   path -> value, or PILLAR_MISSING (for `when_pillar` and
+#   pillar_lookup   (path, missing) -> value, or `missing` as given (for `when_pillar` and
 #                   `pillar:` refs; the whole pillar, not only the subtree)
 #   grains          {"id", "osarch", "kernel", "cpuarch"}
 #   load_file       (salt_url, missing_ok=False) -> str | None: the contents of a

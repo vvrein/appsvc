@@ -12,6 +12,7 @@ Keep this file short. It says where things are, not how they work.
 | Open work | `docs/TODO.md` (open items only), plans in `docs/todos/` |
 | Operator-facing changes, migrations | `CHANGELOG.md` |
 | Adding a block or app-specific logic | `docs/extending-with-app-blocks.md` |
+| Touching `init.sls`, a `salt://` import, or anything shared between imported files | `docs/pitfalls.md` (traps pytest can't see; add an entry when a bug teaches one) |
 
 Don't read every document up front. Open the one the task needs.
 

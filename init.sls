@@ -14,7 +14,6 @@ from salt.utils.data import traverse_dict_and_list
 from salt.utils.pyobjects import StateFactory
 
 from salt://appsvc/lib/build.py import build_plan
-from salt://appsvc/lib/core.py import PILLAR_MISSING
 from salt://appsvc/lib/plan.py import REQUISITE_KEYS, requisite_value
 
 log = logging.getLogger(__name__)
@@ -40,9 +39,11 @@ def get_salt_file(name, missing_ok=False):
             return f.read()
 
 
-def pillar_lookup(path):
-    """The value at a `:`-separated pillar path, or PILLAR_MISSING."""
-    return traverse_dict_and_list(__pillar__, path, PILLAR_MISSING)
+def pillar_lookup(path, missing):
+    """The value at a `:`-separated pillar path, or `missing`. The caller owns
+    the sentinel: an import of lib/core.py here would be a separate execution
+    with its own PILLAR_MISSING, which lib/ would not recognise."""
+    return traverse_dict_and_list(__pillar__, path, missing)
 
 
 def emit(states):

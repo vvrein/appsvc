@@ -40,6 +40,12 @@ APPSVC = {"instances": {"tool": {
         "names": ["tool.example.com"], "upstream": "127.0.0.1:9000",
         "auth_basic": [{"username": "admin", "password": "change-me"}]}}},
 }}}
+# when_pillar through the real lookup: only the instance whose key is present
+# and true applies (a missing key once passed under Salt, not in pytest).
+GATED = {"cron": {"gc": {"schedule": "@daily", "cmd": "true"}}, "install_dir": None}
+for _name, _path in (("gmissing", "gate:absent"), ("goff", "gate:off"), ("gon", "gate:on")):
+    APPSVC["instances"][_name] = dict(GATED, when_pillar=_path)
+PILLAR = {"gate": {"off": False, "on": True}}
 
 MINION = """\
 root_dir: /tmp/saltroot
@@ -56,7 +62,7 @@ def _show_low_sls(tmp_path):
     (tmp_path / "pillar").mkdir()
     (tmp_path / "minion").write_text(MINION)
     (tmp_path / "pillar" / "top.sls").write_text("base: {'*': [appsvc]}\n")
-    (tmp_path / "pillar" / "appsvc.sls").write_text(yaml.safe_dump({"appsvc": APPSVC}))
+    (tmp_path / "pillar" / "appsvc.sls").write_text(yaml.safe_dump(dict(PILLAR, appsvc=APPSVC), sort_keys=False))
     result = subprocess.run(
         ["docker", "run", "--rm", "--network", "none", "--entrypoint", "",
          "-v", "{}:/etc/salt/minion:ro".format(tmp_path / "minion"),
@@ -84,7 +90,7 @@ def _expected_chunk(entry):
 
 def test_emit_hands_the_plan_to_salt_unchanged(tmp_path):
     low = _show_low_sls(tmp_path)
-    plan = _build(APPSVC)
+    plan = _build(APPSVC, pillar=PILLAR)
 
     assert [(c["state"], c["fun"], c["__id__"]) for c in low] == \
         [tuple(e["state"].split(".", 1)) + (e["id"],) for e in plan]
@@ -101,3 +107,6 @@ def test_emit_hands_the_plan_to_salt_unchanged(tmp_path):
     assert by_id["appsvc_tool_nginx_web_htpasswd"]["contents"].startswith("admin:$6$")
     assert "change-me" not in json.dumps(low)    # basic-auth passwords leave only hashed
     assert {c["state"] for c in low} >= {"file", "cmd", "cron"}
+    gated = {name for name in ("gmissing", "goff", "gon")
+             if any(c["__id__"].startswith("appsvc_{}_".format(name)) for c in low)}
+    assert gated == {"gon"}
