@@ -50,6 +50,10 @@ PULL_MODES = ("missing", "always")
 ENV_FILE_SOURCE = "/etc/appsvc/docker/{container_name}.env"
 DOCKER_CONFIG_ROOT = "/root/.docker/appsvc"
 _NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
+# The appsvc-docker helper keeps a container under replacement as NAME + this
+# suffix and later removes or restores it as NAME's; a declared name with the
+# suffix would be another container's backup (keep in step with the helper's OLD).
+OLD_SUFFIX = ".appsvc-old"
 ENV_KEY_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 
 
@@ -98,6 +102,9 @@ def _container_name(raw, where):
     if not _NAME_RE.fullmatch(raw):
         raise ValueError("{}: invalid container `name` {!r} - Docker allows [A-Za-z0-9][A-Za-z0-9_.-]* "
                          "(an unresolved placeholder left braces in it?)".format(where, raw))
+    if raw.endswith(OLD_SUFFIX):
+        raise ValueError("{}: container `name` {!r} ends in {}, which appsvc reserves for the "
+                         "container a replacement keeps".format(where, raw, OLD_SUFFIX))
     return raw
 
 

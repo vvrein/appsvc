@@ -7,7 +7,7 @@ import pytest
 import yaml
 
 from appsvc_lib.core import deep_format
-from appsvc_lib.docker import (check_ci_request, check_container_names, check_env, docker_plan, merge_ci,
+from appsvc_lib.docker import (OLD_SUFFIX, check_ci_request, check_container_names, check_env, docker_plan, merge_ci,
                                render_env_file)
 
 with open(os.path.join(os.path.dirname(__file__), "..", "defaults.yaml")) as _f:
@@ -94,6 +94,7 @@ def test_null_pass_through_value_is_dropped():
     ({"image": "x", "name": "-bad"}, "invalid container `name`"),
     ({"image": "x", "name": "a b"}, "invalid container `name`"),
     ({"image": "x", "name": "{other}"}, "invalid container `name`"),
+    ({"image": "x", "name": "api.appsvc-old"}, "appsvc reserves"),     # H1 of #1
     ({"image": "x", "name": ""}, "`name` must be a non-empty string"),
     ({"image": "x", "shutdown_timeout": "30"}, "`shutdown_timeout` must be a number"),
     ({"image": "x", "shutdown_timeout": True}, "`shutdown_timeout` must be a number"),
@@ -456,3 +457,9 @@ def test_a_malformed_environment_file_never_echoes_its_value():
     with pytest.raises(ValueError) as err:
         one({"image": "x", "environment_file": "DB_PASSWORD=dummy-secret-123"})
     assert "dummy-secret-123" not in str(err.value)
+
+
+def test_reserved_suffix_matches_the_helper():
+    helper = os.path.join(os.path.dirname(__file__), "..", "files", "scripts", "appsvc_docker", "appsvc_docker.py")
+    with open(helper) as f:
+        assert 'OLD = "{}"'.format(OLD_SUFFIX) in f.read()
