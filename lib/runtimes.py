@@ -77,7 +77,7 @@ def _runtime_paths(user_name, home, instance_name, nvm=None, pyenv=None, env_sh=
     `shell_env`, not `env_sh`, so the setting and the `{env_sh}` placeholder
     (the resolved path) are not confused. Returns the layout dict
     (nvm_dir, pyenv_root, tools_dir, env_sh, profile). `scope` ({home, ...}) is
-    used to expand placeholders in the explicit values - init.sls calls this
+    used to expand placeholders in the explicit values - lib/build.py calls this
     before phase 2 has expanded them. `profile: false` disables the profile line
     (-> None). Raises ValueError on a bad `env_sh` shape."""
     layout = runtime_layout(user_name, home, instance_name)

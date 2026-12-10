@@ -1,5 +1,5 @@
 #!{{ grains['pythonexecutable'] }}
-# Rendered by Salt as a Jinja template (blocks/script.sls): no Jinja syntax
+# Rendered by Salt as a Jinja template (blocks/script.py): no Jinja syntax
 # beyond the shebang - see tests/test_scripts.py.
 """appsvc-venv: keep one Python venv matching a declared requirement set.
 

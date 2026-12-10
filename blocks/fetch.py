@@ -223,7 +223,7 @@ def fetch_source(plan, prefix, settings, require=()):
 
     # {file} only becomes known once the archive's local cache path is
     # computed above, so tar.unpack/move.{src,dst} get a narrow expansion
-    # pass here rather than in init.sls's generic settings expansion.
+    # pass here rather than in lib/build.py's generic settings expansion.
     tag = svc.get("tag", svc.get("version", ""))
 
     # Set executable: false when exec points into a venv built after fetch.
@@ -254,9 +254,11 @@ def fetch_source(plan, prefix, settings, require=()):
         # An explicit check takes priority over the archive's version stamp.
         check = svc.get("version_check")
         if check:
-            # version_check executes the extracted binary, and the instance
-            # user can replace it (it owns install_dir): run it as that user,
-            # never as root (ADR 0023). The stamp check below only reads a file.
+            # version_check executes the extracted binary: run it as the
+            # instance user, never as root (ADR 0023). install_dir must be
+            # root-owned (check_svc_root_owned), so this is defence in depth
+            # against a binary that misbehaves. The stamp check below only
+            # reads a file.
             check = run_as_user(deep_format(check, dict(file_scope, binary=binary)), owner.get("name"))
         elif version_stamp:
             stamp = shlex.quote(install_dir + "/.appsvc_version")

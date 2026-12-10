@@ -50,7 +50,7 @@ def render_config(contents, fmt="yaml"):
     """Render `contents` to a config-file body string in `fmt` (yaml|ini|json).
 
     Raises ValueError on an unsupported format. Placeholders in `contents` are
-    already expanded by init.sls before this runs.
+    already expanded by lib/build.py before this runs.
     """
     if fmt in ("yaml", "yml"):
         return yaml.safe_dump(contents, default_flow_style=False)
@@ -151,7 +151,7 @@ def config_files(plan, prefix, settings, source_refs=None, fetch_refs=()):
 
         # {confname} = this entry's key; narrow late expansion (like fetch's
         # {file}), so the filename lives in one place. Other
-        # placeholders are already resolved by init.sls and left untouched.
+        # placeholders are already resolved by lib/build.py and left untouched.
         item = deep_format(item, {"confname": key})
 
         item_id = "{}_{}".format(sid, key)

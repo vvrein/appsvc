@@ -317,7 +317,7 @@ def append_at_path(container, path, items, sep=":", unique_key=None):
 # ── filter ────────────────────────────────────────────────────────────────────
 # Operator-typed `appsvc:filter` selector to scope `state.apply` to a subset of
 # instances (name/preset) and, within them, to a subset of blocks (block).
-# Parsing/matching only - the loop in init.sls still merges ALL instances first
+# Parsing/matching only - the loop in lib/build.py still merges ALL instances first
 # (so scrape aggregation and unit-name checks stay correct), then dispatches
 # just the selected instances and blocks.
 
