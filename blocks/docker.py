@@ -51,8 +51,7 @@ def docker(plan, prefix, settings, containers, require=None, config_refs=None, d
     if deploy is not None and deploy["container"] not in [c["key"] for c in containers]:
         raise ValueError("docker: deploy of container {!r}, which is not declared".format(deploy["container"]))
 
-    # Decide what each container does in this run.
-    todo = []           # (container, ignored CI keys) deployed in this run
+    todo = []           # (kind, container, ignored CI keys): deploy | delete | skip | apply
     for container in containers:
         key = container["key"]
         if deploy is not None:
