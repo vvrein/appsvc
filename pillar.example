@@ -395,6 +395,8 @@ appsvc:
       #           cmd: ["/app/preload.sh"]   # required: argv, no shell (["sh", "-c", "..."])
       #           user: www-data   # optional, default the container's user: docker exec -u
       #           when: on_change   # required: on_change (container created/changed) | always
+      #                         # on_change gets one attempt: a failed one is not retried
+      #                         # (docs/usage/how-docker.md); idempotent + always to retry
       #       environment_file: # optional: a file on the host, bind-mounted read-only
       #         source: "/etc/appsvc/docker/{container_name}.env"   # optional, default shown
       #         target: /app/.env   # required: absolute path inside the container
