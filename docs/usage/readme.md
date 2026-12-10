@@ -87,8 +87,9 @@ Every instance is still merged and expanded, selected or not, so a selected
 vmagent gathers any producer's scrape jobs and name checks see every
 instance; only version resolution and the states are limited to the
 selection. A `block:` clause without `svc` skips the `latest` lookup
-altogether; if a block that runs then uses `{version}`, `{tag}` & co. of an
-unresolved `latest`, the render fails and asks you to add `svc` to the
+altogether. If any block of the instance then uses `{version}`, `{tag}` &
+co. of an unresolved `latest` (in its settings, whether that block runs in
+this apply or not), the render fails and asks you to add `svc` to the
 clause ([ADR 0006](../decisions/0006-filter-gates-resolution-and-dispatch.md)). It's manual scoping, not change detection: a new exporter's job
 reaches vmagent only when vmagent is in the apply too.
 
