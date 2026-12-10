@@ -37,10 +37,11 @@ def venv_requirement_paths(venv_conf, install_dir):
     return paths
 
 
-def python_venv(plan, prefix, settings, fetch_refs=()):
+def python_venv(plan, prefix, settings, require=()):
     """Ensure the venv exists and matches the declared requirement set.
     No-op unless venv.manage. Returns [("cmd", sid + "_venv")] - the restart
-    trigger dispatch folds into the changed/watch contract."""
+    trigger dispatch folds into the changed/watch contract. `require`: the
+    states the venv builds on (fetch, preparation, pyenv, checkouts)."""
 
     venv = block_settings(settings.get("venv"), "instance {}: venv".format(prefix[-1]), VENV_KEYS)
     if not flag(venv, "manage", False, "venv"):
@@ -56,7 +57,7 @@ def python_venv(plan, prefix, settings, fetch_refs=()):
     # code from a path the service account controls. The venv directory must
     # therefore be writable by that user. The requirements file is written as
     # root and only read by the helper.
-    require = list(fetch_refs)
+    require = list(require)
     if venv.get("pkgs"):
         # Guarded: an operator whose base state already installs python3-venv
         # can set pkgs: [], and Salt's pkg.installed rejects an empty pkgs list.

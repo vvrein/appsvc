@@ -666,3 +666,36 @@ def test_post_commands_wait_for_a_requested_systemd_deletion():
                 ("git", "appsvc_app_source_back"), ("user", "appsvc_app_user")):
         assert ref in post["require"], ref
     assert dangling(states) == []
+
+
+def test_venv_waits_for_account_dirs_pyenv_and_checkouts_but_not_config():
+    instance = {
+        "install_dir": "/opt/app",
+        "user": {"manage": True, "name": "app", "group": "app"},
+        "dirs": {"data": "/opt/app/data"},
+        "pyenv": {"versions": ["3.12.3"]},
+        "sources": {"back": {"git": "git@gitlab.example.com:g/back.git", "target": "/opt/app/back"}},
+        "config": {"env": {"name": "/opt/app/.env", "contents": "A=1\n"}},
+        "venv": {"manage": True, "dir": "/opt/app/venv", "requirements_files": ["/opt/app/back/requirements.txt"]},
+    }
+    states = _emit_instances(None, [("app", instance)])
+    require = states["cmd", "appsvc_app_venv"][1]["require"]
+    for ref in (("user", "appsvc_app_user"), ("file", "appsvc_app_install_dir"),
+                ("file", "appsvc_app_dir_data"), ("git", "appsvc_app_source_back"),
+                ("git", "appsvc_app_pyenv_repo")):
+        assert ref in require, ref
+    assert any(ref[1].startswith("appsvc_app_pyenv_install_") for ref in require)
+    assert ("file", "appsvc_app_config_env") not in require
+    assert len(require) == len(set(require))
+    assert dangling(states) == []
+
+
+def test_venv_alone_still_renders_without_its_producers():
+    instance = {"install_dir": "/opt/app", "user": {"manage": True, "name": "app", "group": "app"},
+                "dirs": {"data": "/opt/app/data"}, "pyenv": {"versions": ["3.12.3"]},
+                "sources": {"back": {"git": "git@gitlab.example.com:g/back.git", "target": "/opt/app/back"}},
+                "venv": {"manage": True, "dir": "/opt/app/venv", "requirements": ["x"]}}
+    states = _emit_instances({"venv"}, [("app", instance)])
+    assert states["cmd", "appsvc_app_venv"][1]["require"] == [
+        ("pkg", "appsvc_app_pkgs"), ("file", "appsvc_app_requirements")]       # its own only
+    assert dangling(states) == []

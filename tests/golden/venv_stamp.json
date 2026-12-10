@@ -174,6 +174,9 @@
      "file": "appsvc_vm_version_stamp"
     },
     {
+     "file": "appsvc_vm_data_dir_0"
+    },
+    {
      "pkg": "appsvc_vm_pkgs"
     }
    ],

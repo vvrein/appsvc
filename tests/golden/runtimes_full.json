@@ -600,6 +600,39 @@
      "file": "appsvc_rt_file"
     },
     {
+     "user": "appsvc_rt_user"
+    },
+    {
+     "file": "appsvc_rt_user_home"
+    },
+    {
+     "file": "appsvc_rt_install_dir"
+    },
+    {
+     "file": "appsvc_rt_env_sh"
+    },
+    {
+     "file": "appsvc_rt_env_sh_profile_line"
+    },
+    {
+     "file": "appsvc_rt_data_dir_0"
+    },
+    {
+     "file": "appsvc_rt_data_dir_1"
+    },
+    {
+     "git": "appsvc_rt_pyenv_repo"
+    },
+    {
+     "cmd": "appsvc_rt_pyenv_install_3_12_4"
+    },
+    {
+     "cmd": "appsvc_rt_pyenv_install_3_11_9"
+    },
+    {
+     "cmd": "appsvc_rt_pyenv_global"
+    },
+    {
      "pkg": "appsvc_rt_pkgs"
     },
     {

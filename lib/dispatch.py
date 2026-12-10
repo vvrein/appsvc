@@ -60,11 +60,15 @@ def dispatch(plan, prefix, settings, blocks=None, web=None, units=None, containe
         prepared += list(dir_refs.values())
 
     changed = []
+    pyenv_refs = []
     if blocks is None or blocks & {"pyenv", "nvm", "tools", "shell_env"}:
         runtimes = runtime_plans(settings, blocks)
         for runtime in ("pyenv", "nvm"):
             if on(runtime):
-                changed += install_runtime(plan, prefix, runtime, runtimes[runtime], prepared)
+                refs = install_runtime(plan, prefix, runtime, runtimes[runtime], prepared)
+                changed += refs
+                if runtime == "pyenv":
+                    pyenv_refs = refs
         if on("tools"):
             changed += tools(plan, prefix, runtimes["tools"])
         if on("shell_env"):
@@ -85,7 +89,14 @@ def dispatch(plan, prefix, settings, blocks=None, web=None, units=None, containe
         config_refs = config_files(plan, prefix, settings, source_refs, fetch_refs) or {}
         changed += list(config_refs.values())
     if on("venv"):
-        changed = list(python_venv(plan, prefix, settings, fetch_refs) or []) + changed
+        # What the venv builds on: the fetch, the account and directories, the
+        # pyenv interpreter and checkouts that may hold its requirements. Only
+        # states of this apply exist here, so a filtered run keeps working.
+        venv_require = []
+        for ref in fetch_refs + prepared + pyenv_refs + list(source_refs.values()):
+            if ref not in venv_require:
+                venv_require.append(ref)
+        changed = list(python_venv(plan, prefix, settings, venv_require) or []) + changed
 
     if web is None:
         web = web_plan(settings, prefix[-1], blocks)
