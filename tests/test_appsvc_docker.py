@@ -141,6 +141,42 @@ def test_credentials_are_written_once_with_tight_modes(env):
     assert env.calls() == []                         # no `docker login`, no docker call at all
 
 
+def test_equal_credentials_with_loose_modes_are_fixed(env):
+    env.pull([])
+    path = env.config / "config.json"
+    os.chmod(path, 0o644)
+    os.chmod(env.config, 0o755)
+    proc = env.pull([])
+    out = result(proc)
+    assert out["changed"] is True and out["comment"].startswith("fixed mode of ")
+    assert str(path) in out["comment"] and str(env.config) in out["comment"]
+    assert mode(env.config) == 0o700 and mode(path) == 0o600
+    assert result(env.pull([]))["changed"] is False
+    no_secret(proc)
+
+
+def test_dry_run_reports_loose_credential_modes_without_fixing(env):
+    env.pull([])
+    path = env.config / "config.json"
+    os.chmod(path, 0o644)
+    proc = env.pull([], LOGIN, "--dry-run")
+    out = result(proc)
+    assert out["changed"] is True and out["comment"] == "would fix mode of {}".format(path)
+    assert mode(path) == 0o644
+
+
+def test_credentials_use_a_unique_temp_file_and_leave_none_behind(env, tmp_path):
+    env.pull([])
+    env.pull([], dict(LOGIN, password="new-" + PASSWORD))
+    assert sorted(item.name for item in env.config.iterdir()) == ["config.json"]
+    assert not (env.config / "config.json.tmp").exists()
+    # a stale file at the old fixed name is neither used nor touched
+    (env.config / "config.json.tmp").write_text("other deploy")
+    env.pull([], dict(LOGIN, password="third-" + PASSWORD))
+    assert (env.config / "config.json.tmp").read_text() == "other deploy"
+    assert "third-" + PASSWORD not in (env.config / "config.json.tmp").read_text()
+
+
 def test_rotated_credentials_rewrite_and_a_login_removal_clears_auths(env):
     env.pull([])
     proc = env.pull([], dict(LOGIN, password="new-" + PASSWORD))

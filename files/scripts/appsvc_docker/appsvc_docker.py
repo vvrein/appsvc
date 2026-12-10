@@ -49,8 +49,10 @@ import base64
 import json
 import os
 import re
+import stat
 import subprocess
 import sys
+import tempfile
 
 NAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]*")
 PULL_MODES = ("missing", "always")
@@ -143,21 +145,39 @@ class Docker:
                               .format(path, ", ".join(found)))
         what = "for " + login["registry"] if login else "(none: anonymous pulls)"
         if existing == wanted:
-            self.did("credentials {} unchanged".format(what), changed=False)
+            # Equal contents do not prove the modes: the file holds secrets.
+            loose = [item for item, want in ((config_dir, 0o700), (path, 0o600))
+                     if stat.S_IMODE(os.stat(item).st_mode) != want]
+            if not loose:
+                self.did("credentials {} unchanged".format(what), changed=False)
+            elif self.dry_run:
+                self.did("would fix mode of {}".format(", ".join(loose)))
+            else:
+                for item in loose:
+                    os.chmod(item, 0o700 if item == config_dir else 0o600)
+                self.did("fixed mode of {}".format(", ".join(loose)))
             return
         if self.dry_run:
             self.did("would update credentials {}".format(what))
             return
         os.makedirs(config_dir, mode=0o700, exist_ok=True)
         os.chmod(config_dir, 0o700)
-        tmp = path + ".tmp"
-        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as handle:
-            handle.write(json.dumps(wanted, indent=2, sort_keys=True) + "\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.chmod(tmp, 0o600)
-        os.rename(tmp, path)
+        # A unique temp file in the same directory: concurrent runs sharing it
+        # can't truncate or rename each other's, and os.replace stays atomic.
+        fd, tmp = tempfile.mkstemp(dir=config_dir, prefix=".config.json.")
+        try:
+            with os.fdopen(fd, "w") as handle:
+                os.fchmod(handle.fileno(), 0o600)
+                handle.write(json.dumps(wanted, indent=2, sort_keys=True) + "\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(tmp, path)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except FileNotFoundError:
+                pass
+            raise
         self.did("credentials updated {}".format(what))
 
     def pull(self, config_dir, login, images):
