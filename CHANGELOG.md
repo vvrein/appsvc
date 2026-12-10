@@ -39,6 +39,30 @@ key and the fix. No known pillar does.
   to count as true; a `{var}` placeholder expands to a string, so use a
   `{pillar:...}` whole-value reference to pass a bool. `svc.executable` is a
   non-empty path or `false`, not `true`.
+- A pillar section of the wrong type (the `appsvc` root, `instances`,
+  `presets`, an instance, `docker`, `systemd` or their `containers`/`units`/
+  `defaults`) is an error; only null still means empty. Before, `docker: []`
+  or a scalar root rendered as nothing.
+- One host path claimed twice: two `config` entries, `dirs` entries or docker
+  environment files (in one instance or two, `/opt/b` and `/opt/b/` alike).
+- Two vhosts on the built-in template serving one name. nginx's "conflicting
+  server name" warning (now kept) is shown in a passing activation's comment.
+- Instances sharing an nvm or pyenv directory (all root instances do) with a
+  different repo, rev, owner or first version.
+- `systemd.units`: `Type: oneshot` without `RemainAfterExit: "yes"` (it was
+  started, i.e. run, on every apply).
+- A trailing newline in keys, modes, runtime paths and versions, unit names
+  and PHP versions/durations.
+
+Also changed, no action needed: post commands wait for a requested docker or
+systemd deletion; a venv waits for the account, directories, pyenv and
+checkouts it builds on, and its digest covers files included with `-r`/`-c`
+(a venv using such includes rebuilds once); deleting a unit finishes what a
+cut-off run left (stop, daemon-reload, marker, dangling links); a unit that
+stops between reconcile's two checks fails; docker `config.json` and its
+directory get their modes back even when the content matches; a malformed
+release cache entry is refetched; `rabbitmq_check` retries an alert whose
+delivery failed. Golden snapshots changed for the new requisites.
 
 Also changed, no action needed: vhost and pool activation keeps a record in
 `/var/lib/appsvc/activate/`, so a run killed mid-activation, or a pool's
@@ -55,9 +79,10 @@ container". Golden snapshots changed for these; no restart follows.
 
 Nothing to change in pillar. `filter: "block: rabbitmq"` (or any block clause
 that doesn't name `svc`) no longer asks GitHub for the release of instances
-with `version: latest`. If a block that runs uses `{version}`, `{tag}` & co.
-of such an instance, the render fails and names the paths: add `svc` to the
-block clause. See the amendment in
+with `version: latest`. If any block of such an instance (run in this apply
+or not) uses `{version}`, `{tag}` & co., or `{svc_target}` of a source its
+resolver fills, the render fails and names the paths: add `svc` to the block
+clause. See the amendment in
 [0006](docs/decisions/0006-filter-gates-resolution-and-dispatch.md).
 
 ### New: `rabbitmq` block (vhosts, users, permissions)
