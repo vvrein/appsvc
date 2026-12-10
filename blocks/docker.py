@@ -37,7 +37,8 @@ def _arg(name):
 def docker(plan, prefix, settings, containers, require=None, config_refs=None, deploy=None, full=False):
     """Add the states of the instance's `containers` (lib/docker.py:docker_plan)
     and return the refs commands(post) should require: every container state
-    and exec state emitted.
+    and exec state emitted, and the _delete state (with its env-file removal)
+    of every `delete: true` container.
 
     `deploy` (a CI deploy: {container, image, environment,
     environment_file_vars}) handles only that container, with the request's
@@ -100,8 +101,10 @@ def docker(plan, prefix, settings, containers, require=None, config_refs=None, d
 
         if kind == "delete":
             run_script(plan, sid + "_delete", SCRIPT, "delete --container {}{}".format(name, timeout))
+            emitted.append(("cmd", sid + "_delete"))
             if env_file:
-                plan.add("file.absent", sid + "_envfile", name=env_file["source"], require=[("cmd", sid + "_delete")])
+                emitted.append(plan.add("file.absent", sid + "_envfile", name=env_file["source"],
+                                        require=[("cmd", sid + "_delete")]))
             continue
 
         if kind == "skip":

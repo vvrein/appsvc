@@ -37,8 +37,8 @@ def systemd_unit(plan, prefix, settings, units, watch=None, require=None):
     unit restarts when its file or anything in `watch` (the dispatcher's
     `changed` list) changes. A `delete: true` unit is disabled, stopped and its
     file removed, once. `units` is the instance's lib/systemd.py:systemd_plan.
-    Returns the
-    _reconcile refs of the kept units (for commands(post)), or None."""
+    Returns the _reconcile refs of kept units and the _delete refs (for
+    commands(post): a failed teardown stops them), or None."""
 
     reconciled = []
     for unit in units:
@@ -50,6 +50,7 @@ def systemd_unit(plan, prefix, settings, units, watch=None, require=None):
         if unit["delete"]:
             run_script(plan, sid + "_delete", SCRIPT,
                        "{}delete {} --path {}".format(flags, unit_arg, shlex.quote(unit["path"])))
+            reconciled.append(("cmd", sid + "_delete"))
             continue
 
         if unit["scope"] == "user":

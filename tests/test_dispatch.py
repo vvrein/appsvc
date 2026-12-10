@@ -649,3 +649,20 @@ def test_filtered_out_user_adds_no_requisites():
     assert "require" not in states[("git", "appsvc_app_source_back")][1]
     assert "require" not in states[("file", "appsvc_app_install_dir")][1]
     assert dangling(states) == []
+
+
+def test_post_commands_wait_for_a_requested_systemd_deletion():
+    # next to a kept unit: its reconcile and the delete
+    app = dict(APP, systemd={"units": {"consumer": APP["systemd"]["units"]["consumer"], "old": {"delete": True}}})
+    states = _emit_instances(None, (("app", app),))
+    _, post = states["cmd", "appsvc_app_cmd_warmup"]
+    assert ("cmd", "appsvc_app_systemd_consumer_reconcile") in post["require"]
+    assert ("cmd", "appsvc_app_systemd_old_delete") in post["require"]
+    assert dangling(states) == []
+    # only a delete: preparation is still required, plus the delete
+    states = _emit_instances(None, (("app", _unitless(systemd={"units": {"old": {"delete": True}}})),))
+    _, post = states["cmd", "appsvc_app_cmd_warmup"]
+    for ref in (("cmd", "appsvc_app_systemd_old_delete"), ("cmd", "appsvc_app_cmd_composer_install"),
+                ("git", "appsvc_app_source_back"), ("user", "appsvc_app_user")):
+        assert ref in post["require"], ref
+    assert dangling(states) == []

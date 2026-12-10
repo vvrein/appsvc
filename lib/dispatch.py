@@ -118,8 +118,10 @@ def dispatch(plan, prefix, settings, blocks=None, web=None, units=None, containe
         # changed (pre commands included). Without one (no units, only
         # `delete: true`, or systemd filtered out) post commands require those
         # directly, so a failed checkout, config or pre command stops them.
-        # Containers (and their exec commands) are waited for too.
-        post_require = (running or prepared + changed) + docker_refs
+        # Requested deletions (systemd _delete, docker _delete and its env
+        # file) and containers (with their exec commands) are waited for too.
+        kept = bool(running) and any(not unit["delete"] for unit in units)
+        post_require = (running if kept else prepared + changed + (running or [])) + docker_refs
         run_commands(plan, prefix, settings, phase="post", require=post_require, refs=refs, skipped=skipped)
 
     if on("cron"):

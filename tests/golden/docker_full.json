@@ -194,6 +194,12 @@
     },
     {
      "docker_container": "appsvc_shop_docker_db"
+    },
+    {
+     "cmd": "appsvc_shop_docker_old_delete"
+    },
+    {
+     "file": "appsvc_shop_docker_old_envfile"
     }
    ]
   }
