@@ -7,6 +7,7 @@ host collects them. Nobody keeps a central list of jobs in vmagent's config.
 appsvc:
   instances:
     my_exporter:                # the bundled exporter presets ship their own `scrape`
+      install_dir: null         # no directory of its own (presets set one)
       scrape:
         vmagent: ["*"]          # which vmagent instances collect these (names/globs; [] = none)
         config:

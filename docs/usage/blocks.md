@@ -28,8 +28,10 @@ order blocks run in: [readme.md, "Dispatch order"](readme.md#dispatch-order).
 | `nginx_vhost` | `nginx` | one vhost per key of `nginx.vhosts` (keyed map): built-in reverse proxy (`upstream`) or a custom jinja `template` (+ `vars`, and `php_fpm_sockets` in its context), optional per-vhost TLS and basic auth (`auth_basic` makes `/etc/nginx/htpasswd/<name>` hold exactly the listed users, hashed `$6$` at render; removing the list removes the file); `nginx.defaults` is merged under every vhost (the vhost wins), with `{vhost}` (key) and `{vhost_name}` (resolved name) filled in; logs under `log.access`/`log.error` (default `nginx.defaults.log` in `defaults.yaml`: `/var/log/nginx/{vhost_name}.{access,error}.log`; a template still sees them as `access_log`/`error_log`); ACME certificates per vhost ([how-acme.md](how-acme.md)); each vhost is staged, linked in `sites-enabled`, tested with `nginx -t`, reloaded and rolled back on failure ([how-web-configs.md](how-web-configs.md)). No vhosts, or `nginx.manage: false`, renders nothing |
 
 Every block is optional; an instance that doesn't set a block's key simply
-skips it. An instance with no daemon (a pure app checkout) just has no `systemd.units`. A unit
-without `Service.ExecStart` (and not `delete: true`) fails the render.
+skips it. One exception: logrotate removes the instance's file when nothing
+is rotated, so even an instance with only `install_dir: null` gets a
+`file.absent` state. An instance with no daemon (a pure app checkout) just
+has no `systemd.units`. A unit without `Service.ExecStart` (and not `delete: true`) fails the render.
 
 The default `user.group` is the value of `user.name`. New managed accounts
 use that group as their primary group, unless `user.gid` is set. Existing
