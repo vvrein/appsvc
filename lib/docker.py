@@ -202,17 +202,19 @@ def docker_plan(docker, instance_name, config_keys=()):
 
     Each container is merge(docker.defaults, entry). `{container}` (the key) is
     filled in `name`, then `{container}` and `{container_name}` everywhere."""
-    docker = docker or {}
+    docker = {} if docker is None else docker
     if not isinstance(docker, dict):
         raise ValueError("docker must be a mapping, got a {}".format(type(docker).__name__))
     _check_unknown_keys("instance {}".format(instance_name), "docker", docker, DOCKER_KEYS)
     if not flag(docker, "manage", True, "instance {}: docker".format(instance_name)):
         return []
-    defaults = docker.get("defaults") or {}
+    defaults = docker.get("defaults")
+    defaults = {} if defaults is None else defaults
     if not isinstance(defaults, dict):
         raise ValueError("docker.defaults must be a mapping, got a {}".format(type(defaults).__name__))
     _check_unknown_keys("docker", "defaults", defaults, CONTAINER_KEYS)
-    containers = docker.get("containers") or {}
+    containers = docker.get("containers")
+    containers = {} if containers is None else containers
     if not isinstance(containers, dict):
         raise ValueError("docker.containers must be a keyed map, got a {}".format(type(containers).__name__))
 
@@ -220,7 +222,7 @@ def docker_plan(docker, instance_name, config_keys=()):
     for key, entry in containers.items():
         check_map_key("docker.containers", key)
         where = "instance {}: docker.containers.{}".format(instance_name, key)
-        entry = entry or {}
+        entry = {} if entry is None else entry
         if not isinstance(entry, dict):
             raise ValueError("{}: must be a mapping, got a {}".format(where, type(entry).__name__))
         _check_unknown_keys("docker.containers", key, entry, CONTAINER_KEYS)

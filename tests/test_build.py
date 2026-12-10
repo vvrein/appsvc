@@ -647,3 +647,32 @@ def test_secret_bearing_files_emit_no_diff():
     states = _build({"instances": {"rmq": {"preset": "rabbitmq_check"}}}, pillar=pillar)
     config = [e for e in states if e["state"] == "file.managed" and "s3cret" in json.dumps(e["kwargs"])]
     assert config and all(e["kwargs"].get("show_changes") is False for e in config)
+
+
+@pytest.mark.parametrize("root", ["invalid", [], 5, False, ["instances"]])
+def test_a_non_mapping_root_fails(root):
+    with pytest.raises(ValueError, match="appsvc: must be a mapping"):
+        _build(root)
+
+
+@pytest.mark.parametrize("appsvc, path", [
+    ({"instances": 5}, "appsvc:instances"),
+    ({"instances": []}, "appsvc:instances"),
+    ({"instances": {"x": 5}}, "appsvc:instances:x"),
+    ({"instances": {"x": []}}, "appsvc:instances:x"),
+    ({"instances": {}, "presets": "p"}, "appsvc:presets"),
+    ({"instances": {}, "presets": {"p": 5}}, "appsvc:presets:p"),
+])
+def test_non_mapping_intermediates_fail_instead_of_defaulting(appsvc, path):
+    with pytest.raises(ValueError, match=path + ": must be a mapping"):
+        _build(appsvc)
+
+
+def test_cfg_fails_on_a_non_mapping_step_and_defaults_on_absent_or_null():
+    from appsvc_lib.build import _cfg
+
+    with pytest.raises(ValueError, match="appsvc:presets: must be a mapping, got 5"):
+        _cfg({"presets": 5}, "presets:x", {})
+    assert _cfg({}, "presets:x", "d") == "d"
+    assert _cfg({"presets": None}, "presets:x", "d") == "d"
+    assert _build({"instances": None, "presets": None}) == []

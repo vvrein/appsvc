@@ -155,3 +155,19 @@ def test_settle_defaults_to_5_and_merges_like_other_keys():
                                   "b": {"settle": 30, "Service": {"ExecStart": "x"}}}),
                              defaults=dict(SD_DEFAULTS, settle=0)), "crm")
     assert [unit["settle"] for unit in plan] == [0, 30]
+
+
+@pytest.mark.parametrize("value", [[], "", 0, False])
+def test_falsy_wrong_types_are_not_an_empty_systemd(value):
+    with pytest.raises(ValueError, match="systemd must be a mapping"):
+        systemd_plan(value, "crm")
+    with pytest.raises(ValueError, match="systemd.units must be a keyed map"):
+        systemd_plan({"units": value}, "crm")
+    with pytest.raises(ValueError, match="systemd.defaults must be a mapping"):
+        systemd_plan({"defaults": value}, "crm")
+    with pytest.raises(ValueError, match="systemd.units.main: must be a mapping"):
+        systemd_plan({"units": {"main": value}}, "crm")
+
+
+def test_null_systemd_sections_are_empty():
+    assert systemd_plan({"defaults": None, "units": None}, "crm") == []

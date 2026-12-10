@@ -463,3 +463,20 @@ def test_reserved_suffix_matches_the_helper():
     helper = os.path.join(os.path.dirname(__file__), "..", "files", "scripts", "appsvc_docker", "appsvc_docker.py")
     with open(helper) as f:
         assert 'OLD = "{}"'.format(OLD_SUFFIX) in f.read()
+
+
+@pytest.mark.parametrize("value", [[], "", 0, False])
+def test_falsy_wrong_types_are_not_an_empty_docker(value):
+    with pytest.raises(ValueError, match="docker must be a mapping"):
+        docker_plan(value, "shop")
+    with pytest.raises(ValueError, match="docker.containers must be a keyed map"):
+        docker_plan({"containers": value}, "shop")
+    with pytest.raises(ValueError, match="docker.defaults must be a mapping"):
+        docker_plan({"defaults": value}, "shop")
+    with pytest.raises(ValueError, match="docker.containers.app: must be a mapping"):
+        docker_plan({"containers": {"app": value}}, "shop")
+
+
+def test_null_docker_sections_are_empty():
+    assert docker_plan(None, "shop") == []
+    assert docker_plan({"defaults": None, "containers": None}, "shop") == []

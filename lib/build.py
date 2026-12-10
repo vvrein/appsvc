@@ -55,13 +55,31 @@ RESERVED_PLACEHOLDERS = PHASE1_PLACEHOLDERS + PHASE2_PLACEHOLDERS + ("file", "bi
 
 def _cfg(appsvc, key, default=None):
     """The value at the `:`-separated `key` in the appsvc pillar subtree, or
-    `default` when any step is missing or not a mapping."""
+    `default` when a step is missing (or null). A step that is present but not
+    a mapping, where the path goes deeper, fails: it is a pillar mistake, not
+    an absent key."""
     pointer = appsvc
+    walked = "appsvc"
     for part in key.split(":"):
-        if not isinstance(pointer, dict) or part not in pointer:
+        if pointer is None:
+            return default
+        if not isinstance(pointer, dict):
+            raise ValueError("{}: must be a mapping, got {!r}".format(walked, pointer))
+        if part not in pointer:
             return default
         pointer = pointer[part]
+        walked += ":" + part
     return pointer
+
+
+def _mapping(value, path):
+    """`value` as a mapping: null is an empty one, anything else that is not
+    a mapping fails naming `path`."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("{}: must be a mapping, got {!r}".format(path, value))
+    return value
 
 
 def _deploy_request(request, expanded, docker_plans):
@@ -92,7 +110,7 @@ def _deploy_request(request, expanded, docker_plans):
 
 def build_plan(ctx):
     """The ordered list of state entries (lib/plan.py) for the whole pillar."""
-    appsvc = ctx["appsvc"]
+    appsvc = _mapping(ctx["appsvc"], "appsvc")
     pillar_lookup = ctx["pillar_lookup"]
     grains = ctx["grains"]
     load_file = ctx["load_file"]
@@ -131,7 +149,12 @@ def build_plan(ctx):
     # are expanded by the same two-phase pass as everything else, in the producer's
     # own scope - no separate formatting step.
 
-    instances = cfg("instances", {})
+    instances = _mapping(cfg("instances", {}), "appsvc:instances")
+    for instance_name, instance in instances.items():
+        _mapping(instance, "appsvc:instances:{}".format(instance_name))
+    presets = _mapping(cfg("presets", {}), "appsvc:presets")
+    for preset_name, preset in presets.items():
+        _mapping(preset, "appsvc:presets:{}".format(preset_name))
 
     # Old pillar shapes (formats a later appsvc version changed) fail first, all at
     # once, each pointing at its CHANGELOG.md entry - see compat.py.

@@ -65,17 +65,19 @@ def systemd_plan(systemd, instance_name, user=None):
 
     Old-shape keys (systemd.Unit/Service/Install/unit) are reported by
     compat.py before this runs; here they are just unknown keys."""
-    systemd = systemd or {}
+    systemd = {} if systemd is None else systemd
     if not isinstance(systemd, dict):
         raise ValueError("systemd must be a mapping, got {!r}".format(systemd))
     _check_unknown_keys("instance {}".format(instance_name), "systemd", systemd, SYSTEMD_KEYS)
     if not flag(systemd, "manage", True, "instance {}: systemd".format(instance_name)):
         return []
-    defaults = systemd.get("defaults") or {}
+    defaults = systemd.get("defaults")
+    defaults = {} if defaults is None else defaults
     if not isinstance(defaults, dict):
         raise ValueError("systemd.defaults must be a mapping, got {!r}".format(defaults))
     _check_unknown_keys("systemd", "defaults", defaults, SYSTEMD_DEFAULTS_KEYS)
-    units = systemd.get("units") or {}
+    units = systemd.get("units")
+    units = {} if units is None else units
     if not isinstance(units, dict):
         raise ValueError("systemd.units must be a keyed map, got {!r}".format(units))
 
@@ -83,7 +85,7 @@ def systemd_plan(systemd, instance_name, user=None):
     for key, unit in units.items():
         check_map_key("systemd.units", key)
         where = "instance {}: systemd.units.{}".format(instance_name, key)
-        unit = unit or {}
+        unit = {} if unit is None else unit
         if not isinstance(unit, dict):
             raise ValueError("{}: must be a mapping, got {!r}".format(where, unit))
         _check_unknown_keys("systemd.units", key, unit, SYSTEMD_UNIT_KEYS)
