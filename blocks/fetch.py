@@ -3,7 +3,7 @@
 import posixpath
 import shlex
 
-from salt://appsvc/lib/core.py import deep_format, flag, path_inside
+from salt://appsvc/lib/core.py import block_settings, deep_format, flag, path_inside
 from salt://appsvc/lib/release.py import fetch_target, source_basename
 
 
@@ -127,6 +127,10 @@ def fetch_kind(svc):
 
 
 ARCHIVE_ONLY_KEYS = ("tar", "move", "version_check", "version_stamp", "executable")
+SVC_KEYS = ("source", "source_hash", "version", "tag", "version_resolver", "kind", "target", "mode",
+            "exec", "args_prefix", "args", "data_dirs") + ARCHIVE_ONLY_KEYS
+TAR_KEYS = ("args", "unpack")
+MOVE_KEYS = ("src", "dst")
 
 
 def fetch_source(plan, prefix, settings, require=()):
@@ -142,7 +146,11 @@ def fetch_source(plan, prefix, settings, require=()):
     the root-chain guard waits for, so a first apply that fixes ownership
     passes it."""
 
-    svc = settings["svc"]
+    where = "instance {}: svc".format(prefix[-1])
+    svc = block_settings(settings["svc"], where, SVC_KEYS)
+    for sub, allowed in (("tar", TAR_KEYS), ("move", MOVE_KEYS)):
+        if svc.get(sub) is not None:
+            block_settings(svc[sub], "{}.{}".format(where, sub), allowed)
     install_dir = settings.get("install_dir")
     owner = settings.get("user") or {}
     sid = "_".join(prefix)

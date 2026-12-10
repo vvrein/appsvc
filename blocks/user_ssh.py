@@ -1,9 +1,12 @@
 # vim: set ft=python:
 
-from salt://appsvc/lib/core.py import check_map_key, dir_perms, flag, user_home
+from salt://appsvc/lib/core.py import block_settings, check_map_key, dir_perms, flag, user_home
 
 import shlex
 
+
+SSH_KEYS = ("keys", "authorized_keys", "config", "known_hosts")
+KNOWN_HOSTS_KEYS = ("hosts", "config", "timeout")
 
 def parse_known_host(entry):
     """Parse an `ssh.known_hosts.hosts` entry "host[:port[:enc[:key]]]" into
@@ -131,7 +134,10 @@ def user_and_ssh(plan, prefix, settings):
     owned by or runs as the account; the SSH identity a checkout uses."""
 
     user = settings.get("user", {})
-    ssh = settings.get("ssh", {})
+    where = "instance {}: ssh".format(prefix[-1])
+    ssh = block_settings(settings.get("ssh"), where, SSH_KEYS)
+    if ssh.get("known_hosts") is not None:
+        block_settings(ssh["known_hosts"], where + ".known_hosts", KNOWN_HOSTS_KEYS)
 
     if not flag(user, "manage", False, "user"):
         return [], []

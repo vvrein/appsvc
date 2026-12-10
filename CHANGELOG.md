@@ -27,6 +27,9 @@ key and the fix. No known pillar does.
   `svc.move.dst`'s directory, and the download waits for it.
 - For a non-root instance: `shell_env.path` or `shell_env.profile` outside its
   home.
+- An unknown key in `svc` (and `svc.tar`, `svc.move`), `venv`, `nginx`,
+  `php_fpm` or `ssh` (and `ssh.known_hosts`): a typo such as `source_hahs`
+  used to be dropped silently, here turning off download verification.
 - rabbitmq: `api_url` with `user:password@` was already rejected; the error
   no longer shows the password. The `rabbitmq_check` checker rejects
   credentials in `rabbitmq.url` / `auto_urls`, checks certificates of

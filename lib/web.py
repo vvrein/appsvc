@@ -11,7 +11,7 @@ import fnmatch
 import posixpath
 import re
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, flag, is_safe_key, deep_format, merge
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, block_settings, check_map_key, flag, is_safe_key, deep_format, merge
 
 
 # ── php-fpm ───────────────────────────────────────────────────────────────────
@@ -301,6 +301,8 @@ def normalize_nginx_vhosts(nginx, instance_name):
 # separate list to keep in sync.
 
 LOGROTATE_KEYS = ("manage", "rotate", "frequency", "mode", "skip")
+NGINX_KEYS = ("manage", "defaults", "vhosts")
+PHP_FPM_KEYS = ("manage", "defaults", "pools")
 LOGROTATE_FREQUENCIES = ("hourly", "daily", "weekly", "monthly", "yearly")
 NGINX_REOPEN = "/usr/sbin/nginx -s reopen"
 
@@ -427,7 +429,8 @@ def web_plan(settings, instance_name, blocks=None):
     # Empty unless nginx or rotation is selected. nginx and php_fpm go by
     # their lists (vhosts, pools); `manage: false` is "hands off"
     # (docs/usage/readme.md, "`manage` inconsistency").
-    nginx = settings.get("nginx") or {} if "nginx" in enabled or rotate else {}
+    nginx = block_settings(settings.get("nginx"), "instance {}: nginx".format(instance_name), NGINX_KEYS) \
+        if "nginx" in enabled or rotate else {}
     vhosts = []
     if flag(nginx, "manage", True, "nginx"):
         vhosts = normalize_nginx_vhosts(nginx, instance_name)
@@ -435,7 +438,7 @@ def web_plan(settings, instance_name, blocks=None):
     user = settings.get("user") or {}
     name = user.get("name", "root")
     group = user.get("group", name)
-    php = settings.get("php_fpm") or {}
+    php = block_settings(settings.get("php_fpm"), "instance {}: php_fpm".format(instance_name), PHP_FPM_KEYS)
     pools = []
     if flag(php, "manage", True, "php_fpm") and ("php_fpm" in enabled or (vhosts and "nginx" in enabled) or rotate):
         pools = normalize_php_pools(php.get("pools"), instance_name, name, group, php.get("defaults"))

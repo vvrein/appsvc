@@ -3,7 +3,7 @@
 import shlex
 
 from salt://appsvc/blocks/script.py import run_script
-from salt://appsvc/lib/core.py import flag
+from salt://appsvc/lib/core.py import block_settings, flag
 
 
 # Managed Python virtualenv for a Python-based daemon: blocks/venv.py hands
@@ -16,6 +16,9 @@ from salt://appsvc/lib/core.py import flag
 VENV_INLINE_REQUIREMENTS_NAME = ".appsvc-requirements.txt"
 VENV_STAMP_NAME = ".appsvc-requirements.sha256"
 
+
+VENV_KEYS = ("manage", "dir", "python", "pkgs", "requirements", "requirements_files",
+             "recreate_on_change", "upgrade_pip", "pip_args")
 
 def venv_requirement_paths(venv_conf, install_dir):
     """Ordered list of `-r` paths: the inline requirements file
@@ -39,7 +42,7 @@ def python_venv(plan, prefix, settings, fetch_refs=()):
     No-op unless venv.manage. Returns [("cmd", sid + "_venv")] - the restart
     trigger dispatch folds into the changed/watch contract."""
 
-    venv = settings.get("venv") or {}
+    venv = block_settings(settings.get("venv"), "instance {}: venv".format(prefix[-1]), VENV_KEYS)
     if not flag(venv, "manage", False, "venv"):
         return []
 

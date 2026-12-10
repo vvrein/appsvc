@@ -683,6 +683,21 @@ def check_map_key(what, key):
     return key
 
 
+def block_settings(value, where, allowed):
+    """A block's own settings mapping, validated: None -> {}, a non-mapping or
+    a key not in `allowed` raises naming `where` (a typo such as `source_hahs`
+    must fail, not silently drop a setting; H3 of #1)."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError("{}: must be a mapping, got {!r}".format(where, value))
+    unknown = sorted(str(k) for k in value if k not in allowed)
+    if unknown:
+        raise ValueError("{}: unknown key(s) {} - allowed: {}".format(
+            where, ", ".join(unknown), ", ".join(sorted(allowed))))
+    return value
+
+
 def _check_unknown_keys(what, key, item, allowed):
     unknown = sorted(str(k) for k in item if k not in allowed)
     if unknown:

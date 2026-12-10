@@ -136,7 +136,7 @@ def test_pillar_example_units_plan():
 def test_pillar_example_documents_every_key():
     # pillar.example is the key reference: a key the code accepts but the file
     # never mentions (commented or not) is an undocumented feature.
-    from appsvc_blocks import cron, dirs, sources
+    from appsvc_blocks import cron, dirs, fetch, sources, user_ssh, venv
     from appsvc_lib import core, docker, rabbitmq, runtimes, systemd, web
     text = open(os.path.join(os.path.dirname(__file__), "..", "pillar.example")).read()
     keys = set(SETTINGS_KEYS) - {"name", "resolve_cache_ttl"}
@@ -148,7 +148,9 @@ def test_pillar_example_documents_every_key():
                   web.NGINX_LOG_KEYS, web.LOGROTATE_KEYS, docker.DOCKER_KEYS, docker.CONTAINER_KEYS,
                   docker.REGISTRY_LOGIN_KEYS, docker.ENVIRONMENT_FILE_KEYS, docker.EXEC_KEYS,
                   docker.CI_REQUEST_KEYS, docker.CI_ENV_FILE_KEYS, rabbitmq.RABBITMQ_KEYS,
-                  rabbitmq.ENDPOINT_KEYS, rabbitmq.USER_KEYS, rabbitmq.VHOST_KEYS):
+                  rabbitmq.ENDPOINT_KEYS, rabbitmq.USER_KEYS, rabbitmq.VHOST_KEYS,
+                  fetch.SVC_KEYS, fetch.TAR_KEYS, fetch.MOVE_KEYS, venv.VENV_KEYS, web.NGINX_KEYS,
+                  web.PHP_FPM_KEYS, user_ssh.SSH_KEYS, user_ssh.KNOWN_HOSTS_KEYS):
         keys |= set(group)
     missing = sorted(k for k in keys if not re.search(r"\b{}:".format(re.escape(k)), text))
     assert missing == []
