@@ -32,7 +32,13 @@ if argv[:2] == ["image", "inspect"]:
         sys.exit(1)
     print(json.dumps([{"Id": image}]))
 elif argv[:2] == ["container", "inspect"]:
-    sys.exit(0 if argv[2] in state["containers"] else 1)
+    if state.get("daemon_down"):
+        print("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. "
+              "Is the docker daemon running?", file=sys.stderr)
+        sys.exit(1)
+    if argv[2] not in state["containers"]:
+        print("Error response from daemon: No such container: " + argv[2], file=sys.stderr)
+        sys.exit(1)
 elif argv[0] == "--config" and argv[2] == "pull":
     image = argv[3]
     if image in state.get("fail_pull", []):
@@ -425,3 +431,16 @@ def test_without_timeout_docker_stop_uses_the_containers_own(env):
     proc = env.call("delete", "--container", "shop-old")
     assert proc.returncode == 0, proc.stderr
     assert ["stop", "shop-old"] in env.calls()
+
+
+@pytest.mark.parametrize("command", ["delete", "clear", "replace", "restore"])
+def test_an_unreachable_daemon_fails_and_keeps_the_marker(env, command):
+    # H5 of #1: a failed inspect is not "no container"; delete/clear must not
+    # report success and drop the marker (or a kept container) on it.
+    env.state(containers=["shop-app", "shop-app.appsvc-old"])
+    env.call("mark", "--container", "shop-app")
+    env.state(containers=["shop-app", "shop-app.appsvc-old"], daemon_down=True)
+    proc = env.call(command, "--container", "shop-app")
+    assert proc.returncode == 1 and "Cannot connect to the Docker daemon" in result(proc)["comment"]
+    assert env.marker("shop-app").exists()
+    assert not [c for c in env.calls() if c[0] in ("stop", "rm", "rename", "start")]

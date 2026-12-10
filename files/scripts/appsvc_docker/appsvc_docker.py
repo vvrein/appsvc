@@ -187,11 +187,19 @@ class Docker:
         return os.path.join(state_dir(), name + ".replace")
 
     def exists(self, name):
+        """True/False only when docker answered; any other failure (daemon
+        down, permission) raises, so no caller mistakes it for absence and
+        drops a marker or a kept container (H5 of #1)."""
         try:
             result = subprocess.run(["docker", "container", "inspect", name], capture_output=True, text=True)
         except FileNotFoundError:
             raise Failure("docker is not installed (appsvc does not install it)")
-        return result.returncode == 0
+        if result.returncode == 0:
+            return True
+        if "No such container" in result.stderr:
+            return False
+        raise Failure("docker container inspect {} failed (exit {}): {}".format(
+            name, result.returncode, result.stderr.strip() or "no output"))
 
     def remove(self, name, timeout):
         # No --timeout: `docker stop` waits for the container's own StopTimeout.
