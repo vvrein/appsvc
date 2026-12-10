@@ -17,7 +17,11 @@ with the rendered shebang. Each managed unit has three states:
 | `_reconcile` | `appsvc-unit reconcile`: daemon-reload if needed, enable (or `reenable` when a restart is pending, so a changed `WantedBy=` gets its symlink), then `restart` (marker present, removed only after the unit settled healthy; a failed or unhealthy restart keeps it, so the next run restarts again) or `start` when inactive. After its own restart/start it watches the unit for `settle` seconds (`systemd.units.<key>.settle`, default 5 from `systemd.defaults`, 0..300) and **fails** if the unit failed, exited, restarted or is waiting to auto-restart, or is not `active` at the end (a oneshot may have exited successfully); the comment carries `systemctl status`. A unit found waiting to auto-restart (crash loop) fails without being touched. A service that dies later than `settle` is not caught. Requires every preparation state |
 
 `delete: true` is one state, `_delete` (`appsvc-unit delete`: disable --now, remove the
-file and marker, daemon-reload; nothing when the file is already gone). A masked unit
+file and marker, daemon-reload). Each leftover is handled on its own, so a run cut off
+half-way is finished by the next: with the file already gone it still stops a unit the
+manager has loaded from that path and daemon-reloads, and removes a left marker and
+dangling enablement links. A unit of the same name loaded from another file (a
+package's) is left alone. Nothing to do: no change. A masked unit
 fails the run: unmask it by hand. `static`/`indirect` units are not enabled.
 
 Salt's `stateful` mode parses the script's stdout, one JSON object (`{"changed": true|false, "comment": "..."}`);

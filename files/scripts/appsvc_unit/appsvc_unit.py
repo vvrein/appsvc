@@ -283,6 +283,11 @@ class Unit:
         return sorted(found)
 
     def delete(self, path):
+        """Each leftover on its own, so a run cut off half-way (file removed,
+        daemon-reload failed) is finished by the next one: the unit file, the
+        restart marker, enablement links, and a manager that still has the
+        unit loaded from this path. A unit of the same name loaded from
+        another file (a package's) is not ours and is left alone."""
         online = True
         if self.user:
             if self.preflight(enable_linger=False) is None:  # dry run, no such user: nothing of theirs to delete
@@ -292,31 +297,52 @@ class Unit:
             # can keep it running with linger off, and it can be down with
             # linger on. Act on whether it actually runs.
             online = self.user_manager_active(self.uid)
-        if not os.path.exists(path):
+        exists = os.path.exists(path)
+        links = self.enablement_links(path)
+        if online:
+            # A running manager removes the links itself on disable; only
+            # dangling ones (the file went without a disable) are left to us.
+            links = [link for link in links if not os.path.exists(link)] if not exists else []
+        marker = [self.marker()] if os.path.exists(self.marker()) else []
+        loaded = False
+        if online:
+            props = self.query(PROPS + ("FragmentPath",))
+            ours = props["FragmentPath"] in ("", path)
+            loaded = props["LoadState"] != "not-found" and ours
+            if props["LoadState"] != "not-found" and not ours:
+                self.did("{} is loaded from {}, not {}: left alone".format(
+                    self.unit, props["FragmentPath"], path), changed=False)
+        if not (exists or loaded or links or marker):
             self.did("{} absent".format(path), changed=False)
             return
-        links = [] if online else self.enablement_links(path)
-        if online and self.query()["LoadState"] != "not-found":
-            self.act("disable", "--now", self.unit)
+        if loaded:
+            if exists:
+                self.act("disable", "--now", self.unit)
+            elif props["ActiveState"] not in ("inactive", "failed"):
+                self.act("stop", self.unit)     # its file is gone: disable has nothing to read
+        files = ([path] if exists else []) + marker + links
         if self.dry_run:
             if online:
-                self.did("would remove {} and {}".format(path, self.marker()))
-                self.did("would daemon-reload")
+                if files:
+                    self.did("would remove " + ", ".join(files))
+                if exists or loaded:
+                    self.did("would daemon-reload")
             else:
-                self.did("user manager not running: would remove offline {}".format(
-                    ", ".join([path, self.marker()] + links)))
+                self.did("user manager not running: would remove offline {}".format(", ".join(files)))
             return
-        for target in [path, self.marker()] + links:
+        for target in files:
             try:
                 os.remove(target)
             except FileNotFoundError:
                 pass
         if online:
-            self.did("removed " + path)
-            self.systemctl("daemon-reload")
-            self.did("daemon-reload")
+            if files:
+                self.did("removed " + ", ".join(files))
+            if exists or loaded:
+                self.systemctl("daemon-reload")
+                self.did("daemon-reload")
         else:
-            self.did("user manager not running: removed offline {}".format(", ".join([path] + links)))
+            self.did("user manager not running: removed offline {}".format(", ".join(files)))
 
     def status(self):
         lines = []
