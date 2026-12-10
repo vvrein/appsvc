@@ -43,5 +43,6 @@ Every instance is merged and expanded on every apply, filtered or not, so a
 selected vmagent gathers the jobs of producers outside the filter. The filter
 is manual scoping, not change detection: a new exporter's job reaches vmagent
 only when vmagent is in the apply too. And a producer outside the filter
-isn't resolved, so its `{version}` / `{tag}` stay unresolved in its jobs
-until a full apply ([how-version-resolution.md](how-version-resolution.md)).
+isn't looked up: with `svc.version: latest`, its jobs carry the text `latest`
+for `{version}` / `{tag}` until a full apply; a pinned version is filled in
+as usual ([how-version-resolution.md](how-version-resolution.md#when-the-lookup-runs)).

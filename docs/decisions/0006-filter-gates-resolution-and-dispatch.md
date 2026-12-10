@@ -30,8 +30,9 @@ from `svc.source`) can appear in any block. So a skipped lookup leaves these
 placeholders literal instead of filling them with `latest`, and
 `check_release_deferred` (`lib/release.py`) fails the render if any remain
 outside `vars` and the svc keys only the fetch reads (`FETCH_ONLY_SVC_KEYS`).
-The error names the paths and says to add `svc` to the block clause. Pinned
-versions are never looked up, so they're unaffected. No shipped preset uses
+The error names the paths and says to add `svc` to the block clause. The
+github resolvers never look up a pinned version, so it is unaffected;
+grafana's does (next paragraph). No shipped preset uses
 the release outside those keys; a test renders each of them under a
 non-svc block clause.
 
