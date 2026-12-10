@@ -10,7 +10,9 @@ The `<prefix>_venv` state runs the `appsvc_venv` script
 (`files/scripts/appsvc_venv`, run from `salt://` by `cmd.script` like
 `appsvc-unit`), which compares the venv's interpreter and a stamp inside
 `venv.dir` with a sha256 digest of the inputs (interpreter version, pip
-options and each requirements file) on the minion at runtime. It reports no
+options and each requirements file, plus the local files those pull in with
+`-r`/`-c`, recursively; an include through an environment variable fails) on
+the minion at runtime. It reports no
 change when current, otherwise rebuilds and says why (`new venv`, `interpreter
 … -> …`, `requirements or pip options changed`, `no stamp`). The stamp is
 removed first and written only after a successful install, so a failed run
