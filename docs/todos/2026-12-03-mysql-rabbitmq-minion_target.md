@@ -12,7 +12,7 @@ Today, those resources live in the server formulas' pillar:
 
 - `rabbitmq:vhosts` / `rabbitmq:users` are lists. Salt replaces lists wholesale
   on pillar merge, so all of a host's users must sit in one file. The result is
-  one monolithic per-host file per app (`pillar/app/mt-crm/<host>.sls` in one
+  one monolithic per-host file per app (`pillar/app/<app>/<host>.sls` in one
   client repo, ~700 lines each, mixing bootstrap, nginx, php, redis, rabbitmq
   and the app).
 - `pxc:users` / `pxc:databases` are keyed dicts. They merge across files, but a

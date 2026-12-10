@@ -22,7 +22,7 @@ multi-runtime app as one unit; `app.*`'s one-type-per-app shape can't.
 - Every multi-valued app key is a **keyed map**, not a list (php pools, nginx
   vhosts, git sources, tools, cron): `merge` replaces lists wholesale, so only
   maps let a preset ship a default the pillar tweaks.
-- **Portable:** no includes of / dependencies on other formulas in this repo.
+- **Portable:** no includes of / dependencies on other formulas.
   Installing nginx, php-fpm, docker is their own states' job; external
   contracts (the acme formula's `acme_local.sh` path) are documented, not imported.
 - php-fpm: appsvc manages **pools only**, never PHP installation. Reload

@@ -1,8 +1,8 @@
 """Run appsvc formula mutations against its pytest suite in temporary trees.
 
-    just -f appsvc/justfile mutants                 # everything
-    just -f appsvc/justfile mutants lib/web.py      # one file
-    just -f appsvc/justfile mutants lib/web.py:web_plan --list
+    just mutants                 # everything
+    just mutants lib/web.py      # one file
+    just mutants lib/web.py:web_plan --list
 
 Mutations: flip one comparison operator, flip one True/False, empty one
 requisite list (require=, watch=, onchanges=, onchanges_any=). Each mutant

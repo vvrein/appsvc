@@ -13,8 +13,9 @@ Read this before touching `init.sls`, `lib/`, or the building-block contract.
 
 appsvc began as `binsvc`, a formula for deploying multiple release binaries
 under systemd. It now manages application deployments through independent
-blocks. The existing `exporter/`, `victoriametrics/`, and `app/` formulas
-remain available.
+blocks. It grew up inside microdevops-formula, next to the `exporter/`,
+`victoriametrics/` and `app/` formulas there, and now lives in its own
+repository.
 
 ## 2. What it does, in one paragraph
 

@@ -26,18 +26,18 @@ Don't read every document up front. Open the one the task needs.
 - Golden snapshots (`tests/golden/`): a refactor leaves them untouched. A
   deliberate behaviour change regenerates them in the same commit (WHITEPAPER
   §9).
-- Python for anything appsvc (tests, `tools/`): `appsvc/.venv/bin/python`,
-  never another interpreter. `appsvc/justfile` creates or refreshes the venv
+- Python for anything appsvc (tests, `tools/`): `.venv/bin/python`,
+  never another interpreter. `justfile` creates or refreshes the venv
   from `requirements.txt` before each recipe (`just venv` alone does only
   that). The venv is git-ignored; a new dependency goes into `requirements.txt`.
-- Tests: `just -f appsvc/justfile` (or `test [pytest args]`) from the repo root.
+- Tests: `just` (or `just test [pytest args]`).
 - Real Salt before `master`: a change to `init.sls`, or to what blocks hand it
   (a new requisite kind, a new kind of kwarg value), does not reach `master`
   until it has rendered through real Salt: the test suite with
   `APPSVC_SALT_IMAGE=<docker image with salt-call>` (so `tests/test_emit.py`
   runs, not skips), or an apply on a dev host. Say which one ran before the
   merge; golden snapshots stop at the plan and don't cover this.
-- Mutation tests: `just -f appsvc/justfile mutants [file[:function]]` (usage in
+- Mutation tests: `just mutants [file[:function]]` (usage in
   `tools/mutation_test.py`).
 - Every new pillar key goes into `pillar.example` (a test checks it).
 - A finished TODO item is deleted. A decision worth keeping becomes a new ADR

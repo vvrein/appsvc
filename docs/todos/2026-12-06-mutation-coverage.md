@@ -55,7 +55,7 @@ matters to some test", not "fully tested".
    (much of rabbitmq_check's are likely logging/message wording). Expect most
    to become tests; a few sessions, not one.
 3. An ADR (operators, marker rule, when each run happens), its WHITEPAPER §10
-   line, and the pre-merge run in `appsvc/CLAUDE.md`.
+   line, and the pre-merge run in `CLAUDE.md`.
 
 ## Baseline (2026-12-06, without APPSVC_SALT_IMAGE)
 
