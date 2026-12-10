@@ -716,3 +716,25 @@ def test_two_dirs_of_one_instance_with_one_path_fail():
     # the dirs refs are keyed by normalized path: one of them was dropped.
     with pytest.raises(ValueError, match=r"/opt/b \(one:dirs.a and one:dirs.b\)"):
         _build({"instances": {"one": {"install_dir": None, "dirs": {"a": "/opt/b", "b": "/opt/b/"}}}})
+
+
+def _rt(kind, *versions, **extra):
+    return dict({"install_dir": None, kind: dict({"versions": list(versions)}, **extra)})
+
+
+@pytest.mark.parametrize("kind", ["nvm", "pyenv"])
+def test_root_instances_with_different_runtime_defaults_fail(kind):
+    # M17 of #1: both set the default of /usr/local/<kind>, each its own.
+    with pytest.raises(ValueError, match=r"{} /usr/local/{} is shared by one and two, which differ: "
+                                         r"default '1' vs '2'".format(kind, kind)):
+        _build({"instances": {"one": _rt(kind, "1", "3"), "two": _rt(kind, "2", "1")}})
+
+
+def test_a_shared_runtime_that_agrees_renders_and_an_own_dir_separates():
+    _build({"instances": {"one": _rt("nvm", "20"), "two": _rt("nvm", "20", "18")}})
+    _build({"instances": {"one": _rt("nvm", "20"), "two": _rt("nvm", "18", dir="/opt/nvm-two")}})
+
+
+def test_a_shared_runtime_with_another_rev_fails():
+    with pytest.raises(ValueError, match=r"rev 'v2.4.0' vs 'v2.3.0'"):
+        _build({"instances": {"one": _rt("pyenv", "3.12.4"), "two": _rt("pyenv", "3.12.4", rev="v2.3.0")}})

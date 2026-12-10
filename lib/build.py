@@ -20,7 +20,7 @@ import yaml
 from salt://appsvc/compat.py import check_compat
 from salt://appsvc/lib/core.py import INSTALL_DIR_PLACEHOLDER, PILLAR_MISSING, check_map_key, minion_gate, pillar_gate, resolve_pillar_refs, append_at_path, check_dir_isolation, check_path_claims, check_svc_root_owned, check_install_dir_set, check_layer_keys, check_no_install_dir_used, check_vars, collect_scrape_jobs, expand, flag, join_args, merge_settings, parse_filter, select_instances, selected_blocks, split_dir_perms, user_home
 from salt://appsvc/lib/release.py import check_release_deferred, expand_release_phase, fetch_target, normalize_osarch
-from salt://appsvc/lib/runtimes.py import RUNTIME_PLACEHOLDERS, runtime_paths
+from salt://appsvc/lib/runtimes.py import RUNTIME_PLACEHOLDERS, check_runtime_sharing, runtime_paths
 from salt://appsvc/lib/systemd.py import check_unit_names, systemd_plan
 from salt://appsvc/lib/docker.py import check_ci_request, check_container_names, docker_plan
 from salt://appsvc/lib/rabbitmq.py import rabbitmq_endpoints, rabbitmq_plan
@@ -380,6 +380,8 @@ def build_plan(ctx):
     check_svc_root_owned(expanded)
     # config, dirs and docker env files: one owner per host path.
     check_path_claims(expanded, docker_plans)
+    # nvm/pyenv checkouts and defaults shared by several instances must agree.
+    check_runtime_sharing(expanded)
     web_plans = {}
     if selected and (blocks is None or blocks & {"nginx", "php_fpm", "logrotate"}):
         web_plans = {name: web_plan(settings, name, blocks) for name, settings in expanded.items()}

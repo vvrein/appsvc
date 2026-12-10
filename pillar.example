@@ -147,6 +147,8 @@ appsvc:
       # ── runtimes ──────────────────────────────────────────────────────────────
       # Per user under {home} for a non-root user, else global. Inert without
       # `versions` (a list of QUOTED strings; the first is the default).
+      # Instances sharing one directory (root instances share /usr/local/...)
+      # must agree on repo, rev and the first version, or the render fails.
       # nvm:
       #   versions: ["20"]      # required to install anything
       #   rev: v0.40.1          # optional, default shown (nvm git tag)

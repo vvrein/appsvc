@@ -280,6 +280,43 @@ def render_env_sh(plan):
     return "\n".join(lines) + "\n"
 
 
+def check_runtime_sharing(expanded):
+    """Instances whose nvm (or pyenv) resolves to one directory - root
+    instances share /usr/local/{nvm,pyenv}, instances of one user share its
+    home's - share its checkout and its default (versions[0]). Each instance
+    emits its own git.latest and default-setting states, so different repo,
+    rev, owner or default would flip on every apply: raise naming the
+    instances. Versions beyond the first may differ (installs only add).
+    An instance whose runtime settings don't validate is left to its block."""
+    claims = {}
+    problems = []
+    for instance_name, settings in sorted(expanded.items()):
+        user = settings.get("user") or {}
+        user_name = user.get("name", "root")
+        try:
+            paths = _runtime_paths(user_name, user_home(user), instance_name, settings.get("nvm"),
+                                   settings.get("pyenv"), settings.get("shell_env"))
+            plans = (("nvm", "dir", nvm_plan(settings.get("nvm"), paths, user_name)),
+                     ("pyenv", "root", pyenv_plan(settings.get("pyenv"), paths, user_name)))
+        except ValueError:
+            continue
+        for kind, dir_key, runtime in plans:
+            if runtime is None:
+                continue
+            wanted = {"repo": runtime["repo"], "rev": runtime["rev"], "owner": runtime["user"] or "root",
+                      "default": settings[kind]["versions"][0]}
+            first = claims.setdefault((kind, runtime[dir_key]), (instance_name, wanted))
+            if first[1] != wanted:
+                differ = ", ".join("{} {!r} vs {!r}".format(key, first[1][key], wanted[key])
+                                   for key in wanted if first[1][key] != wanted[key])
+                problems.append("{} {} is shared by {} and {}, which differ: {}".format(
+                    kind, runtime[dir_key], first[0], instance_name, differ))
+    if problems:
+        raise ValueError("appsvc: a shared runtime would change back and forth on every apply "
+                         "(make them agree, or give one its own {nvm,pyenv}.dir/root):\n  "
+                         + "\n  ".join(problems))
+
+
 def runtime_plans(settings, blocks=None):
     """Public wrapper of _runtime_plans: errors name the instance."""
     try:
