@@ -540,14 +540,6 @@
  ],
  [
   "file",
-  "absent",
-  "appsvc_app_nginx_back_htpasswd",
-  {
-   "name": "/etc/nginx/htpasswd/app_back"
-  }
- ],
- [
-  "file",
   "managed",
   "appsvc_app_nginx_back_vhost",
   {
@@ -593,6 +585,19 @@
     },
     {
      "file": "appsvc_app_log_dir_/var/log/nginx"
+    }
+   ]
+  }
+ ],
+ [
+  "file",
+  "absent",
+  "appsvc_app_nginx_back_htpasswd",
+  {
+   "name": "/etc/nginx/htpasswd/app_back",
+   "require": [
+    {
+     "cmd": "appsvc_app_nginx_back_activate"
     }
    ]
   }
