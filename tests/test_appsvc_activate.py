@@ -336,6 +336,17 @@ def test_nginx_warn_lines_are_dropped_from_the_output(env):
     assert "[warn]" not in comment
 
 
+def test_a_conflicting_server_name_warning_is_reported(env):
+    # M12 of #1: nginx -t passes, but serves only one of the two blocks.
+    env.stage("v\n")
+    conflict = "2026/12/07 13:20:55 [warn] 1#1: conflicting server name \"a.example.com\" on 0.0.0.0:80, ignored"
+    proc = env.call("echo '2026/12/07 13:20:55 [warn] 1#1: http2 is deprecated' >&2; "
+                    "echo '{}' >&2".format(conflict))
+    changed, comment = result(proc)
+    assert proc.returncode == 0 and changed is True
+    assert "WARNING, the test reports: " + conflict in comment and "deprecated" not in comment
+
+
 
 # ── the state record (H6, M13 of #1) ─────────────────────────────────────────
 def _records(state_dir):

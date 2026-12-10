@@ -34,7 +34,12 @@ Per vhost (`nginx.vhosts.<key>`) and per pool (`php_fpm.pools.<key>`):
   certificate, a hand edit), the error says so and shows both test outputs,
   so the failure isn't blamed on this file.
 - If the new config fixes such a failure, it goes live with a note.
-- nginx's `[warn]` lines are dropped from the reported output.
+- nginx's `[warn]` lines are dropped from the reported output, except
+  "conflicting server name": nginx then serves only one of the two server
+  blocks, so even a passing activation names the conflict in its comment.
+- Two vhosts on the built-in template serving one name (in one instance or
+  two) fail the render. A custom template's listeners aren't checked; the
+  warning above is what catches a clash there or with a site outside appsvc.
 
 ## `test=True`
 

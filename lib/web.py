@@ -474,6 +474,13 @@ def check_web_ownership(plans, blocks=None):
                 if vhost["acme_account"]:
                     claim("ACME certificate", "{} (account {})".format(vhost["names"][0], vhost["acme_account"]),
                           "{}:nginx.vhosts.{}".format(instance, vhost["key"]))
+                # The built-in template serves every name on :80 (and :443
+                # with TLS); nginx picks one of two blocks claiming a name
+                # and only warns. A custom template's listeners are its own.
+                if vhost["template"] is None:
+                    for name in vhost["names"]:
+                        claim("nginx server_name", name.lower(),
+                              "{}:nginx.vhosts.{}".format(instance, vhost["key"]))
         if "php_fpm" in enabled:
             for pool in plan["pools"]:
                 owner = "{}:php_fpm.pools.{}".format(instance, pool["key"])

@@ -33,7 +33,9 @@ If the restore itself fails, the error says so: L may then hold the untested
 config; its record stays pending, so the next run tests it again.
 Command output is decoded as UTF-8 with replacement: any bytes are fine.
 nginx's `[warn]` lines are dropped from it (a host's deprecation warnings
-would otherwise fill the trimmed output and hide the error).
+would otherwise fill the trimmed output and hide the error), except
+"conflicting server name": nginx then serves only one of the two server
+blocks, so a passing test's comment names them.
 
 Stdout is Salt stateful output, one JSON object and nothing else:
     {"changed": true|false, "comment": "..."}
@@ -51,6 +53,7 @@ import tempfile
 
 TRIM = 2000
 WARN = " [warn] "     # nginx: "2026/12/07 13:20:55 [warn] 185762#185762: ..."
+CONFLICT = "conflicting server name"   # kept: nginx ignores one of the two blocks
 
 
 class Failure(Exception):
@@ -155,7 +158,8 @@ def run(command):
     log("+ " + command)
     result = subprocess.run(["/bin/sh", "-c", command], capture_output=True)
     output = (result.stdout + result.stderr).decode("utf-8", errors="replace")
-    output = "\n".join(line for line in output.splitlines() if WARN not in line).strip()
+    output = "\n".join(line for line in output.splitlines()
+                       if WARN not in line or CONFLICT in line).strip()
     if len(output) > TRIM:
         output = "..." + output[-TRIM:]
     return result.returncode, output
@@ -225,6 +229,8 @@ def activate(staged, live, link, test, reload_cmd, dry_run):
             created_link = True
         for what, command in (("test", test), ("reload", reload_cmd)):
             code, output = run(command)
+            if what == "test":
+                conflicts = [line.strip() for line in output.splitlines() if CONFLICT in line]
             if code and what == "test" and pre_code:
                 raise Failure("test failed (exit {}), and the config already failed it before this "
                               "change (exit {})".format(code, pre_code),
@@ -251,6 +257,8 @@ def activate(staged, live, link, test, reload_cmd, dry_run):
     write_state(live, done_state(new, reload_cmd))
     fixed = "; it fixes a test failure that was there before (exit {}): {}".format(
         pre_code, pre_output or "no output") if pre_code else ""
+    if conflicts:
+        fixed += "; WARNING, the test reports: " + " | ".join(conflicts)
     if why:
         return True, "tested and reloaded {} ({}){}".format(live, why, fixed)
     return True, "activated {}{}{}".format(live, " and linked " + link if created_link else "", fixed)
