@@ -3,7 +3,7 @@
 import posixpath
 import shlex
 
-from salt://appsvc/lib/core.py import deep_format
+from salt://appsvc/lib/core.py import deep_format, path_inside
 from salt://appsvc/lib/release.py import fetch_target, source_basename
 
 
@@ -181,7 +181,7 @@ def fetch_source(plan, prefix, settings, require=()):
                  makedirs=True, require=[guard],
                  **({"source_hash": source_hash} if source_hash else {"skip_verify": True}))
         changed = [("file", sid + "_file")]
-        return changed, _data_dirs(plan, sid, svc, owner, changed)
+        return changed, _data_dirs(plan, sid, svc, owner, changed, target)
 
     if not install_dir:
         raise ValueError("svc: a kind: archive source extracts into install_dir, "
@@ -192,9 +192,18 @@ def fetch_source(plan, prefix, settings, require=()):
                            prefix[-1], source)
     source_hash = svc.get("source_hash")
 
-    guard = chain_guard(plan, sid, [install_dir], require)
+    # Root writes the download, the extract and the move target: each must sit
+    # in a root-owned chain, not only install_dir (H2 of #1).
+    file_scope = {"file": archive, "install_dir": install_dir}
+    move = svc.get("move")
+    if move is not None:
+        move = deep_format(move, file_scope)
+    guarded = [install_dir, posixpath.dirname(archive)]
+    if move is not None:
+        guarded.append(posixpath.dirname(move["dst"].rstrip("/")) or "/")
+    guard = chain_guard(plan, sid, list(dict.fromkeys(guarded)), require)
 
-    archive_kwargs = dict(name=archive, source=source, makedirs=True)
+    archive_kwargs = dict(name=archive, source=source, makedirs=True, require=[guard])
     if source_hash:
         archive_kwargs["source_hash"] = source_hash
     else:
@@ -207,8 +216,6 @@ def fetch_source(plan, prefix, settings, require=()):
     # {file} only becomes known once the archive's local cache path is
     # computed above, so tar.unpack/move.{src,dst} get a narrow expansion
     # pass here rather than in init.sls's generic settings expansion.
-    file_scope = {"file": archive, "install_dir": install_dir}
-
     tag = svc.get("tag", svc.get("version", ""))
 
     # Set executable: false when exec points into a venv built after fetch.
@@ -253,9 +260,7 @@ def fetch_source(plan, prefix, settings, require=()):
         raise ValueError(
             "svc.version_stamp requires svc.tar - there is no extract to stamp")
 
-    move = svc.get("move")
     if move is not None:
-        move = deep_format(move, file_scope)
         plan.add("file.rename", sid + "_move", name=move["dst"], source=move["src"],
                  force=True, makedirs=True, require=dependencies)
         dependencies = [("file", sid + "_move")]
@@ -278,12 +283,12 @@ def fetch_source(plan, prefix, settings, require=()):
         dependencies = [("file", sid + "_version_stamp")]
         changed += dependencies
 
-    prepared = _data_dirs(plan, sid, svc, owner, dependencies)
+    prepared = _data_dirs(plan, sid, svc, owner, dependencies, install_dir)
     # The guard only gates; it is never a restart trigger.
     return changed or [ref for ref in dependencies if ref != guard], prepared
 
 
-def _data_dirs(plan, sid, svc, owner, after):
+def _data_dirs(plan, sid, svc, owner, after, program):
     """svc.data_dirs: the service-owned writable dirs (e.g. Grafana's data/db,
     plugins), recursively owned by the instance user, after the fetch states
     in `after`. Both fetch kinds. Fetching runs as root, so what an archive
@@ -295,6 +300,11 @@ def _data_dirs(plan, sid, svc, owner, after):
 
     refs = []
     for index, data_dir in enumerate(svc.get("data_dirs", [])):
+        # Recursive ownership over the program files (install_dir, or a
+        # kind: file target) would hand them to the service user (H2 of #1).
+        if path_inside(program, data_dir):
+            raise ValueError("svc.data_dirs: {} contains the root-owned program files at {}; "
+                             "list the writable directories below them instead".format(data_dir, program))
         plan.add("file.directory", sid + "_data_dir_" + str(index),
                  name=data_dir,
                  user=owner.get("name", "root"),
