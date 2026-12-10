@@ -297,7 +297,9 @@ requirements file lives in `install_dir` so it survives a `--clear` rebuild.
 
 A first-class requirement (the ecosystem usually assumes one instance per host).
 Blocks use the instance key in their state IDs and default names. Unit
-names and managed web resources are checked across instances. Presets can
+names, managed web resources and the host paths of `config`, `dirs` and
+docker environment files (`check_path_claims`) are checked across instances.
+Presets can
 still share accounts or use conflicting ports if configured that way.
 `pillar.example` shows how to set distinct users, ports, and paths for two
 instances of the vlserver preset.

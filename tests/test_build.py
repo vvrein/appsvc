@@ -689,3 +689,30 @@ def test_cfg_fails_on_a_non_mapping_step_and_defaults_on_absent_or_null():
     assert _cfg({}, "presets:x", "d") == "d"
     assert _cfg({"presets": None}, "presets:x", "d") == "d"
     assert _build({"instances": None, "presets": None}) == []
+
+
+@pytest.mark.parametrize("a, b, clash", [
+    ({"config": {"x": {"name": "/etc/app/x.conf", "contents": "a"}}},
+     {"config": {"y": {"name": "/etc/app//x.conf", "contents": "b"}}},
+     "/etc/app/x.conf (one:config.x and two:config.y)"),
+    ({"config": {"x.conf": {"name": "/etc/app/{confname}", "contents": "a"}}},
+     {"dirs": {"d": "/etc/app/x.conf/"}},
+     "/etc/app/x.conf (one:config.x.conf and two:dirs.d)"),
+    ({"dirs": {"b": "/opt/b"}}, {"dirs": {"b": {"name": "/opt/b/"}}}, "/opt/b (one:dirs.b and two:dirs.b)"),
+    ({"config": {"env": {"name": "/etc/appsvc/docker/web.env", "contents": "A=1\n"}}},
+     {"docker": {"containers": {"web": {"image": "nginx:1", "environment_file": {
+         "source": "/etc/appsvc/docker/web.env", "target": "/app/.env", "target_uid": 0,
+         "vars": {"A": "2"}}}}}},
+     "/etc/appsvc/docker/web.env (one:config.env and two:docker.containers.web.environment_file)"),
+])
+def test_a_host_path_declared_twice_fails(a, b, clash):
+    # M2 of #1: two desired contents/ownerships for one path flip every apply.
+    with pytest.raises(ValueError, match="host paths declared more than once") as exc:
+        _build({"instances": {"one": dict(a, install_dir=None), "two": dict(b, install_dir=None)}})
+    assert clash in str(exc.value)
+
+
+def test_two_dirs_of_one_instance_with_one_path_fail():
+    # the dirs refs are keyed by normalized path: one of them was dropped.
+    with pytest.raises(ValueError, match=r"/opt/b \(one:dirs.a and one:dirs.b\)"):
+        _build({"instances": {"one": {"install_dir": None, "dirs": {"a": "/opt/b", "b": "/opt/b/"}}}})

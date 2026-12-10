@@ -618,6 +618,43 @@ def check_dir_isolation(expanded):
         raise ValueError("appsvc: directory isolation broken:\n  " + "\n  ".join(problems))
 
 
+def check_path_claims(expanded, docker_plans):
+    """Every host path an appsvc state writes with its own desired content or
+    ownership - `config` entries, `dirs` entries, docker environment files -
+    has one owner. Two claims (in one instance or two, `/opt/b` and
+    `/opt/b/` alike) would overwrite each other on every apply and restart
+    whatever watches them; raise naming both. Checked across every instance,
+    selected or not, like unit names. A malformed entry is left to its block,
+    which fails with the detail."""
+    owners = {}
+    clashes = []
+
+    def claim(path, owner):
+        if not isinstance(path, str) or not path.startswith("/"):
+            return
+        path = posixpath.normpath(path)
+        previous = owners.setdefault(path, owner)
+        if previous != owner:
+            clashes.append("{} ({} and {})".format(path, previous, owner))
+
+    for instance_name, settings in sorted(expanded.items()):
+        config = settings.get("config")
+        for key, item in sorted(config.items()) if isinstance(config, dict) else ():
+            if isinstance(item, dict) and isinstance(item.get("name"), str):
+                claim(deep_format(item["name"], {"confname": key}),
+                      "{}:config.{}".format(instance_name, key))
+        dirs = settings.get("dirs")
+        for key, item in sorted(dirs.items()) if isinstance(dirs, dict) else ():
+            claim(item.get("name") if isinstance(item, dict) else item,
+                  "{}:dirs.{}".format(instance_name, key))
+        for container in docker_plans.get(instance_name) or ():
+            if container["environment_file"]:
+                claim(container["environment_file"]["source"],
+                      "{}:docker.containers.{}.environment_file".format(instance_name, container["key"]))
+    if clashes:
+        raise ValueError("appsvc: host paths declared more than once: " + "; ".join(clashes))
+
+
 def check_svc_root_owned(expanded):
     """An instance with `svc` has program files that root installs and, via
     the guard states, relies on staying root-owned (ADR 0023): its install_dir
