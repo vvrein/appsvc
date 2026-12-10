@@ -176,6 +176,8 @@ appsvc:
       #                         # the default. The result is {env_sh}
       #   profile: "{home}/.bashrc"   # optional, default for a non-root user: sourced
       #                         # at the top of it; false: don't touch it. Root: none
+      #                         # Non-root user: path and profile must lie in {home}
+      #                         # (other users' shells would source its runtimes)
 
       # ── code ──────────────────────────────────────────────────────────────────
       # sources:                # optional, default none. Git checkouts, cloned as the

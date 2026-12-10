@@ -12,7 +12,7 @@ import os
 import re
 import shlex
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, deep_format, user_home
+from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, deep_format, path_inside, user_home
 
 
 # ── runtimes: nvm, pyenv, tools, env_sh ───────────────────────────────────────
@@ -310,8 +310,19 @@ def _runtime_plans(settings, blocks):
     if with_env and (nvm or pyenv or tools):
         tool_dirs = [os.path.dirname(kw["name"]) for _, kw in tools]
         path = _runtime_path("shell_env", "path", paths["env_sh"])
-        per_user = user_name != "root" and not path.startswith("/etc/")
+        per_user = user_name != "root"
         profile = paths["profile"]
+        if per_user:
+            # Root's and every user's shells source what these name; the
+            # files they source (nvm, pyenv, tools) belong to the service
+            # user, so outside its home they would run its code as anyone
+            # (ADR 0023, H10 of #1).
+            home = user_home(user)
+            for key, value in (("path", path), ("profile", profile)):
+                if value and not path_inside(value, home):
+                    raise ValueError("shell_env:{} {} is outside the home {} of the non-root user {}: "
+                                     "other users' shells would source the user's runtimes".format(
+                                         key, value, home, user_name))
         env_sh = {
             "path": path,
             "body": render_env_sh({"name": name,

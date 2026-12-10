@@ -197,3 +197,19 @@ def test_runtime_plan_only_validates_selected_installs():
     assert runtime_plans(settings, {"tools"})["nvm"] is None
     with pytest.raises(ValueError, match="quote"):
         runtime_plans(settings, {"shell_env"})
+
+
+@pytest.mark.parametrize("shell_env, key", [
+    ({"path": "/etc/profile.d/appsvc-crm.sh"}, "path"),
+    ({"path": "/home/helium-other/crm.sh"}, "path"),
+    ({"profile": "/root/.bashrc"}, "profile"),
+    ({"profile": "/home/helium/../root/.bashrc"}, "profile"),
+])
+def test_non_root_shell_env_stays_in_the_home(shell_env, key):
+    # H10 of #1: a system-wide or another user's rc file would source the
+    # service user's runtimes for everyone.
+    s = _settings(nvm=dict(NVM_BASE, versions=["20"]), shell_env=shell_env)
+    with pytest.raises(ValueError, match="instance crm: shell_env:{} .* outside the home /home/helium".format(key)):
+        runtime_plans(s)
+    s["shell_env"] = {"path": "/home/helium/env/crm.sh", "profile": "/home/helium/.profile"}
+    assert runtime_plans(s)["env_sh"]["owner"] == "helium"
