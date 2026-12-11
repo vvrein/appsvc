@@ -26,6 +26,10 @@ state = json.load(open(path))
 def save():
     json.dump(state, open(path, "w"))
 if argv[:2] == ["image", "inspect"]:
+    if state.get("daemon_down"):
+        print("Cannot connect to the Docker daemon at unix:///var/run/docker.sock. "
+              "Is the docker daemon running?", file=sys.stderr)
+        sys.exit(1)
     image = state["images"].get(argv[2])
     if image is None:
         print("Error: No such image: " + argv[2], file=sys.stderr)
@@ -432,11 +436,15 @@ def test_delete_removes_the_container_and_the_marker_either_way(env):
     env.state(containers=["shop-old"])
     env.call("mark", "--container", "shop-old")
     proc = env.call("delete", "--container", "shop-old", "--timeout", "30")
-    assert result(proc) == {"changed": True, "comment": "stopped and removed shop-old"}
+    assert result(proc) == {"changed": True, "comment": "stopped and removed shop-old; replacement cleared"}
     assert ["stop", "-t", "30", "shop-old"] in env.calls() and not env.marker("shop-old").exists()
     assert result(env.call("delete", "--container", "shop-old")) == {"changed": False, "comment": "no container shop-old"}
     env.call("mark", "--container", "shop-old")                      # a marker without a container
-    assert result(env.call("delete", "--container", "shop-old"))["changed"] is False
+    assert result(env.call("delete", "--container", "shop-old", "--dry-run")) == {
+        "changed": True, "comment": "no container shop-old; would clear the pending replacement"}
+    assert env.marker("shop-old").exists()
+    assert result(env.call("delete", "--container", "shop-old")) == {
+        "changed": True, "comment": "no container shop-old; replacement cleared"}
     assert not env.marker("shop-old").exists()
 
 
@@ -444,7 +452,7 @@ def test_delete_dry_run_changes_nothing(env):
     env.state(containers=["shop-old"])
     env.call("mark", "--container", "shop-old")
     assert result(env.call("delete", "--container", "shop-old", "--dry-run")) == {
-        "changed": True, "comment": "would remove shop-old"}
+        "changed": True, "comment": "would remove shop-old; would clear the pending replacement"}
     assert env.read_state()["containers"] == ["shop-old"] and env.marker("shop-old").exists()
 
 
@@ -480,6 +488,15 @@ def test_an_unreachable_daemon_fails_and_keeps_the_marker(env, command):
     assert proc.returncode == 1 and "Cannot connect to the Docker daemon" in result(proc)["comment"]
     assert env.marker("shop-app").exists()
     assert not [c for c in env.calls() if c[0] in ("stop", "rm", "rename", "start")]
+
+
+@pytest.mark.parametrize("flags", [(), ("--dry-run",)])
+@pytest.mark.parametrize("mode", ["missing", "always"])
+def test_pull_fails_when_daemon_is_unreachable(env, mode, flags):
+    env.state(images={IMAGE: "sha256:" + "11" * 32}, daemon_down=True)
+    proc = env.pull([(IMAGE, mode)], LOGIN, *flags)
+    assert proc.returncode == 1 and "Cannot connect to the Docker daemon" in result(proc)["comment"]
+    assert not [c for c in env.calls() if "pull" in c]
 
 
 def test_the_replacement_marker_survives_a_reboot(monkeypatch):

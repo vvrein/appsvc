@@ -112,7 +112,10 @@ class Docker:
         except FileNotFoundError:
             raise Failure("docker is not installed (appsvc does not install it)")
         if result.returncode != 0:
-            return None
+            if "No such image" in result.stderr or "No such object" in result.stderr:
+                return None
+            raise Failure("docker image inspect {} failed (exit {}): {}".format(
+                image, result.returncode, result.stderr.strip() or "no output"))
         try:
             return json.loads(result.stdout)[0]["Id"]
         except (ValueError, LookupError, TypeError):
@@ -222,9 +225,12 @@ class Docker:
         raise Failure("docker container inspect {} failed (exit {}): {}".format(
             name, result.returncode, result.stderr.strip() or "no output"))
 
-    def remove(self, name, timeout):
+    def stop(self, name, timeout):
         # No --timeout: `docker stop` waits for the container's own StopTimeout.
         self.docker("stop", *(["-t", str(timeout)] if timeout is not None else []), name)
+
+    def remove(self, name, timeout):
+        self.stop(name, timeout)
         self.docker("rm", name)
 
     def mark(self, name):
@@ -256,8 +262,7 @@ class Docker:
         elif self.dry_run:
             self.did("would replace {}".format(name))
         else:
-            # No --timeout: `docker stop` waits for the container's own StopTimeout.
-            self.docker("stop", *(["-t", str(timeout)] if timeout is not None else []), name)
+            self.stop(name, timeout)
             try:
                 self.docker("rename", name, old)
             except Failure as err:
@@ -312,8 +317,12 @@ class Docker:
                 self.did("stopped and removed {}".format(name))
         else:
             self.did("no container {}".format(name), changed=False)
-        if os.path.exists(marker) and not self.dry_run:
-            os.remove(marker)
+        if os.path.exists(marker):
+            if self.dry_run:
+                self.did("would clear the pending replacement")
+            else:
+                os.remove(marker)
+                self.did("replacement cleared")
 
 
 def stateful(changed, comment):
@@ -346,7 +355,7 @@ def read_request():
 def main(argv=None):
     common = argparse.ArgumentParser(add_help=False)
     common.add_argument("--dry-run", action="store_true")
-    parser = argparse.ArgumentParser(prog="appsvc-docker", description=__doc__.split("\n")[1])
+    parser = argparse.ArgumentParser(prog="appsvc-docker", description=" ".join(__doc__.split("\n\n")[0].split()))
     commands = parser.add_subparsers(dest="command", required=True)
     pull = commands.add_parser("pull", parents=[common])
     pull.add_argument("--config", required=True)

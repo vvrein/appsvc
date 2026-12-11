@@ -372,7 +372,7 @@ def stateful(changed, comment):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="appsvc-unit", description=__doc__.split("\n")[1])
+    parser = argparse.ArgumentParser(prog="appsvc-unit", description=" ".join(__doc__.split("\n\n")[0].split()))
     parser.add_argument("--user")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("command", choices=("mark", "reconcile", "delete", "status"))

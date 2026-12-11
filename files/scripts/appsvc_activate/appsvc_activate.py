@@ -212,6 +212,15 @@ def activate(staged, live, link, test, reload_cmd, dry_run):
             except FileNotFoundError:
                 pass
 
+    def restore_state():
+        if state is None:
+            try:
+                os.remove(state_path(live))
+            except FileNotFoundError:
+                pass
+        else:
+            write_state(live, state)
+
     # Recorded before the first write: a run killed between the write and the
     # reload (or a host restart there) leaves it pending, so the next run
     # tests and reloads instead of finding live == staged.
@@ -243,15 +252,23 @@ def activate(staged, live, link, test, reload_cmd, dry_run):
             reason, detail = err.args
         else:
             reason, detail = "activation failed", "{}: {}".format(type(err).__name__, err)
-        try:
-            restore()
-        except Exception as restore_err:
-            raise Failure("{} for {}, and restoring the old config failed too ({}): {} may hold "
-                          "the untested config, which the next run tests again - check it "
-                          "by hand: {}".format(reason, live, restore_err, live, detail)) from err
+        mutated = old != new or created_link
+        if mutated:
+            try:
+                restore()
+            except Exception as restore_err:
+                raise Failure("{} for {}, and restoring the old config failed too ({}): {} may hold "
+                              "the untested config, which the next run tests again - check it "
+                              "by hand: {}".format(reason, live, restore_err, live, detail)) from err
+            try:
+                restore_state()
+            except Exception:
+                pass    # live is already restored; leaving pending only causes one extra retest
         if not isinstance(err, Exception):
             raise       # KeyboardInterrupt & co. stay what they are, after the restore
-        raise Failure("{} for {}, old config restored: {}".format(reason, live, detail)) from err
+        if mutated:
+            raise Failure("{} for {}, old config restored: {}".format(reason, live, detail)) from err
+        raise Failure("{} for {} (live config remains unsettled): {}".format(reason, live, detail)) from err
     # Outside the try: a failure to record must not restore a config that is
     # live and reloaded. The pending record then makes the next run retest.
     write_state(live, done_state(new, reload_cmd))
@@ -269,7 +286,7 @@ def stateful(changed, comment):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="appsvc-activate", description=__doc__.split("\n")[1])
+    parser = argparse.ArgumentParser(prog="appsvc-activate", description=" ".join(__doc__.split("\n\n")[0].split()))
     parser.add_argument("--staged", required=True)
     parser.add_argument("--live", required=True)
     parser.add_argument("--link")

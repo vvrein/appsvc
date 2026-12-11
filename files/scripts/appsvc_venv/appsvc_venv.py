@@ -262,7 +262,7 @@ def stateful(changed, comment):
 
 
 def main(argv=None):
-    parser = argparse.ArgumentParser(prog="appsvc_venv.py", description=__doc__.split("\n")[1])
+    parser = argparse.ArgumentParser(prog="appsvc_venv.py", description=" ".join(__doc__.split("\n\n")[0].split()))
     parser.add_argument("command", choices=("ensure",))
     parser.add_argument("--dir", required=True)
     parser.add_argument("--python", required=True)

@@ -419,3 +419,26 @@ def test_a_failed_retest_keeps_the_record_pending(env, state_dir):
     record.write_text(json.dumps({"pending": True}))
     proc = env.call("false")
     assert proc.returncode == 1 and json.loads(record.read_text())["pending"] is True
+    comment = result(proc)[1]
+    assert "remains unsettled" in comment and "old config restored" not in comment
+
+
+def test_rollback_restores_previous_state_record_so_reverting_pillar_does_not_reload(env, state_dir):
+    env.stage("good\n")
+    assert result(env.call(env.mark("t"), env.mark("r")))[0] is True
+    (record,) = state_dir.glob("*.json")
+    before = json.loads(record.read_text())
+    assert "pending" not in before
+
+    # Bad edit fails test and rolls back to good; the state record must roll back too.
+    env.stage("bad\n")
+    proc = env.call(env.fails_on("bad"), env.mark("r"))
+    assert proc.returncode == 1 and "old config restored" in result(proc)[1]
+    assert env.live.read_text() == "good\n"
+    assert json.loads(record.read_text()) == before
+
+    # Reverting pillar to "good" must be a clean no-op with no spurious reload.
+    env.stage("good\n")
+    env.marker.unlink()
+    proc = env.call(env.mark("t"), env.mark("r"))
+    assert proc.returncode == 0 and result(proc)[0] is False and env.ran() == []
