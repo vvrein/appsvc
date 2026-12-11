@@ -120,7 +120,8 @@ def check_config(key, item):
                 key, ", ".join(CONFIG_REQUIRE), require))
 
 
-def config_files(plan, prefix, settings, source_refs=None, fetch_refs=()):
+def config_files(plan, prefix, settings, source_refs=None, fetch_refs=(),
+                 require=(), install_dir_refs=(), dir_refs=None):
     """Render the instance's config file(s). Returns {key: ref}: the refs trigger a restart when they
     change, and the docker block watches entries by key.
 
@@ -137,6 +138,7 @@ def config_files(plan, prefix, settings, source_refs=None, fetch_refs=()):
     the svc block isn't in the apply (ADR 0007)."""
 
     source_refs = source_refs or {}
+    dir_refs = dir_refs or {}
     install_dir = settings.get("install_dir")
 
     config = settings.get("config")
@@ -183,10 +185,15 @@ def config_files(plan, prefix, settings, source_refs=None, fetch_refs=()):
                 contents = render_config(contents, item.get("format", "yaml"))
             kwargs["contents"] = contents
 
-        needs = [source_refs[k] for k in sources_containing(item["name"], settings.get("sources"))
-                 if k in source_refs]
+        needs = list(require)
+        if install_dir_refs and install_dir and path_inside(item["name"], install_dir):
+            needs += list(install_dir_refs)
+        needs += [ref for parent, ref in dir_refs.items() if path_inside(item["name"], parent)]
+        needs += [source_refs[k] for k in sources_containing(item["name"], settings.get("sources"))
+                  if k in source_refs]
         if fetch_refs and ("svc" in item.get("require", ()) or (install_dir and path_inside(item["name"], install_dir))):
-            needs += [ref for ref in fetch_refs if ref not in needs]
+            needs += list(fetch_refs)
+        needs = list(dict.fromkeys(needs))
         if needs:
             kwargs["require"] = needs
 

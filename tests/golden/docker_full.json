@@ -20,7 +20,12 @@
    "group": "root",
    "mode": "644",
    "makedirs": true,
-   "contents": "x\n"
+   "contents": "x\n",
+   "require": [
+    {
+     "file": "appsvc_shop_install_dir"
+    }
+   ]
   }
  ],
  [

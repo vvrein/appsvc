@@ -218,7 +218,15 @@
    "group": "helium",
    "mode": "755",
    "makedirs": true,
-   "skip_verify": true
+   "skip_verify": true,
+   "require": [
+    {
+     "user": "appsvc_app_user"
+    },
+    {
+     "file": "appsvc_app_user_home"
+    }
+   ]
   }
  ],
  [
@@ -231,7 +239,15 @@
    "mode": "644",
    "user": "helium",
    "group": "helium",
-   "makedirs": true
+   "makedirs": true,
+   "require": [
+    {
+     "user": "appsvc_app_user"
+    },
+    {
+     "file": "appsvc_app_user_home"
+    }
+   ]
   }
  ],
  [
@@ -242,7 +258,15 @@
    "name": "/var/www/helium/.bashrc",
    "replace": false,
    "user": "helium",
-   "group": "helium"
+   "group": "helium",
+   "require": [
+    {
+     "user": "appsvc_app_user"
+    },
+    {
+     "file": "appsvc_app_user_home"
+    }
+   ]
   }
  ],
  [
@@ -310,6 +334,15 @@
    "makedirs": true,
    "contents": "A=1\n",
    "require": [
+    {
+     "user": "appsvc_app_user"
+    },
+    {
+     "file": "appsvc_app_user_home"
+    },
+    {
+     "file": "appsvc_app_install_dir"
+    },
     {
      "git": "appsvc_app_source_back"
     }
@@ -525,7 +558,15 @@
    "hour": "*",
    "daymonth": "*",
    "month": "*",
-   "dayweek": "*"
+   "dayweek": "*",
+   "require": [
+    {
+     "user": "appsvc_app_user"
+    },
+    {
+     "file": "appsvc_app_user_home"
+    }
+   ]
   }
  ],
  [
@@ -849,6 +890,15 @@
    "makedirs": true,
    "contents": "global:\n  scrape_interval: 15s\n  scrape_timeout: 10s\nscrape_configs: []\n",
    "require": [
+    {
+     "user": "appsvc_vm_user"
+    },
+    {
+     "file": "appsvc_vm_user_home"
+    },
+    {
+     "file": "appsvc_vm_install_dir"
+    },
     {
      "cmd": "appsvc_vm_extract"
     },

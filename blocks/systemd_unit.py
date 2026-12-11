@@ -33,7 +33,7 @@ def render_unit(sections):
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
-def systemd_unit(plan, prefix, settings, units, watch=None, require=None):
+def systemd_unit(plan, prefix, settings, units, watch=None, require=None, account=()):
     """Render the unit file of every unit and keep it enabled & running; every
     unit restarts when its file or anything in `watch` (the dispatcher's
     `changed` list) changes. A `delete: true` unit is disabled, stopped and its
@@ -57,6 +57,8 @@ def systemd_unit(plan, prefix, settings, units, watch=None, require=None):
         if unit["scope"] == "user":
             _, user_group = user_owner(settings.get("user"))
             owner = dict(user=unit["user"], group=user_group, makedirs=True)
+            if account:
+                owner["require"] = list(account)
         else:
             owner = dict(user="root", group="root")
         plan.add("file.managed", sid + "_unit",

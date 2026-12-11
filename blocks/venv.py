@@ -45,7 +45,7 @@ def venv_requirement_paths(venv_conf, install_dir):
     return paths
 
 
-def python_venv(plan, prefix, settings, require=()):
+def python_venv(plan, prefix, settings, require=(), install_dir_refs=()):
     """Ensure the venv exists and matches the declared requirement set.
     No-op unless venv.manage. Returns [("cmd", sid + "_venv")] - the restart
     trigger dispatch folds into the changed/watch contract. `require`: the
@@ -89,11 +89,12 @@ def python_venv(plan, prefix, settings, require=()):
         # Outside {venv_dir} on purpose: a recreate_on_change --clear rebuild
         # must not eat the requirements file mid-run. paths[0] is this file -
         # venv_requirement_paths always puts the inline path first when present.
+        req_kwargs = {"require": list(install_dir_refs)} if install_dir_refs else {}
         plan.add("file.managed", sid + "_requirements",
                  name=paths[0],
                  contents="\n".join(requirements),
                  user="root", group="root", mode="644",
-                 makedirs=True)
+                 makedirs=True, **req_kwargs)
         require.append(("file", sid + "_requirements"))
 
     # Inside {venv_dir} on purpose: a --clear recreate wipes it along with the

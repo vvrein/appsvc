@@ -1,6 +1,6 @@
 # vim: set ft=python:
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, flag
+from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, flag, user_owner
 
 
 CRON_KEYS = ("schedule", "cmd", "user", "comment", "disabled", "absent")
@@ -99,16 +99,18 @@ def check_cron_identifiers(instances):
             for (user, ident), who in clashes))
 
 
-def cron(plan, prefix, settings):
+def cron(plan, prefix, settings, require=()):
     """Manage crontab entries from `settings["cron"]` (a keyed map). Entries
     are tagged with a Salt `identifier` (appsvc_<instance>_<key>). Removing an
     entry from pillar does NOT remove it from the crontab: set `absent: true`.
     Adds cron.present / cron.absent states only; returns nothing."""
-    user_name = (settings.get("user") or {}).get("name", "root")
+    user_name, _ = user_owner(settings.get("user"))
     sid = "_".join(prefix + ["cron"])
 
     for key, fn, kwargs in normalize_cron(settings.get("cron"), prefix[-1], user_name):
         state_id = sid + "_" + key
+        if require and kwargs["user"] == user_name:
+            kwargs = dict(kwargs, require=list(require))
         if fn == "present":
             plan.add("cron.present", state_id, **kwargs)
         else:

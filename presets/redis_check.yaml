@@ -35,6 +35,7 @@ config:
     name: "{install_dir}/{confname}"
     format: yaml
     mode: "640"
+    show_changes: false   # redis.uri may hold a password: no diff in salt's output
     contents:
       redis:
         uri: "redis://127.0.0.1:6379/0"
