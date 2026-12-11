@@ -11,7 +11,7 @@ import fnmatch
 import posixpath
 import re
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, block_settings, check_map_key, flag, is_safe_key, deep_format, merge
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, block_settings, check_map_key, check_mode, flag, is_safe_key, deep_format, merge, user_owner
 
 
 # ── php-fpm ───────────────────────────────────────────────────────────────────
@@ -336,9 +336,7 @@ def logrotate_plan(conf, php_pools, nginx_vhosts, user_name, user_group):
     if frequency not in LOGROTATE_FREQUENCIES:
         raise ValueError("logrotate.frequency {!r} not one of {}".format(
             frequency, ", ".join(LOGROTATE_FREQUENCIES)))
-    mode = conf.get("mode", "640")
-    if not isinstance(mode, str) or not re.fullmatch(r"0?[0-7]{3}", mode):
-        raise ValueError("logrotate.mode must be a quoted octal string like \"640\", got {!r}".format(mode))
+    mode = check_mode("logrotate.mode", conf.get("mode", "640"), example="640")
     skip = conf.get("skip", ["/var/log/nginx/*.log"])
     if not isinstance(skip, list):
         raise ValueError("logrotate.skip must be a list of globs, got {!r}".format(skip))
@@ -354,7 +352,7 @@ def logrotate_plan(conf, php_pools, nginx_vhosts, user_name, user_group):
                 raise ValueError("log path {!r} ({}) must be absolute without whitespace".format(path, owner))
             if any(fnmatch.fnmatch(path, glob) for glob in skip):
                 continue
-            normalized = posixpath.normpath("/" + path.lstrip("/"))
+            normalized = absolute_path(path, "log path {!r} ({})".format(path, owner))
             if normalized in seen:
                 raise ValueError("log {} is declared by both {} and {} - logrotate would "
                                  "abort on the duplicate".format(path, seen[normalized], owner))
@@ -435,9 +433,7 @@ def web_plan(settings, instance_name, blocks=None):
     if flag(nginx, "manage", True, "nginx"):
         vhosts = normalize_nginx_vhosts(nginx, instance_name)
 
-    user = settings.get("user") or {}
-    name = user.get("name", "root")
-    group = user.get("group", name)
+    name, group = user_owner(settings.get("user"))
     php = block_settings(settings.get("php_fpm"), "instance {}: php_fpm".format(instance_name), PHP_FPM_KEYS)
     pools = []
     if flag(php, "manage", True, "php_fpm") and ("php_fpm" in enabled or (vhosts and "nginx" in enabled) or rotate):
@@ -485,8 +481,8 @@ def check_web_ownership(plans, blocks=None):
             for pool in plan["pools"]:
                 owner = "{}:php_fpm.pools.{}".format(instance, pool["key"])
                 claim("PHP pool file", pool["path"], owner)
-                claim("PHP pool socket", posixpath.normpath("/" + pool["listen"].lstrip("/")), owner)
+                claim("PHP pool socket", absolute_path(pool["listen"], "PHP pool socket"), owner)
         if plan["rotation"] is not None:
             for stanza in plan["rotation"]["stanzas"]:
                 for path in stanza["paths"]:
-                    claim("logrotate path", posixpath.normpath("/" + path.lstrip("/")), instance)
+                    claim("logrotate path", absolute_path(path, "logrotate path"), instance)

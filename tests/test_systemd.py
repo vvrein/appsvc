@@ -171,11 +171,11 @@ def test_settle_defaults_to_5_and_merges_like_other_keys():
 
 @pytest.mark.parametrize("value", [[], "", 0, False])
 def test_falsy_wrong_types_are_not_an_empty_systemd(value):
-    with pytest.raises(ValueError, match="systemd must be a mapping"):
+    with pytest.raises(ValueError, match="systemd: must be a mapping"):
         systemd_plan(value, "crm")
     with pytest.raises(ValueError, match="systemd.units must be a keyed map"):
         systemd_plan({"units": value}, "crm")
-    with pytest.raises(ValueError, match="systemd.defaults must be a mapping"):
+    with pytest.raises(ValueError, match="systemd:defaults: must be a mapping"):
         systemd_plan({"defaults": value}, "crm")
     with pytest.raises(ValueError, match="systemd.units.main: must be a mapping"):
         systemd_plan({"units": {"main": value}}, "crm")

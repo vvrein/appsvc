@@ -2,7 +2,7 @@
 
 import shlex
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, dir_perms, flag, path_inside, sources_containing
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, dir_perms, flag, path_inside, sources_containing, user_owner
 
 
 DIR_KEYS = ("name", "user", "group", "mode", "makedirs", "recurse")
@@ -93,18 +93,12 @@ def install_dir(plan, prefix, settings, require=()):
     return [plan.add("file.directory", sid + "_install_dir", **kwargs)]
 
 
-def _owner(settings):
-    user = settings.get("user") or {}
-    name = user.get("name", "root")
-    return name, user.get("group", name)
-
-
 def dirs(plan, prefix, settings, require=()):
     """Create the writable/working directories in `settings["dirs"]` (a keyed
     map; string shorthand = path). Does not replace `svc.data_dirs`. Raises if a
     dir lies inside a `sources` target. Returns {normalized path: ref}: the
     preparation requisites, and what log_dirs needs to find a declared one."""
-    user_name, user_group = _owner(settings)
+    user_name, user_group = user_owner(settings.get("user"))
     sid = "_".join(prefix + ["dir"])
 
     entries = normalize_dirs(settings.get("dirs"), user_name, user_group)
@@ -130,7 +124,7 @@ def log_dirs(plan, prefix, settings, paths, source_refs=None, dir_refs=None):
     /var/log/nginx leaves the distro's directory alone. A created one waits
     for the `dirs` entries above it and, inside a source checkout, for that
     source (`source_refs`: {key: ref}), so it can't block the clone."""
-    user_name, user_group = _owner(settings)
+    user_name, user_group = user_owner(settings.get("user"))
     dir_refs = dir_refs or {}
     source_refs = source_refs or {}
 

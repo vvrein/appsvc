@@ -396,13 +396,32 @@ def select_instances(merged_instances, filter_spec):
 # The {home} placeholder: apps live in the service user's home directory.
 
 
+def user_owner(user):
+    """(user_name, user_group) from an instance's `user` mapping. Missing or
+    null values fall back to 'root' for name and to name for group."""
+    if user is None:
+        return "root", "root"
+    if not isinstance(user, dict):
+        raise ValueError("user: must be a mapping, got {!r}".format(user))
+    name = user.get("name")
+    if name is None:
+        name = "root"
+    elif not isinstance(name, str) or not name:
+        raise ValueError("user.name: must be a non-empty string, got {!r}".format(name))
+    group = user.get("group")
+    if group is None:
+        group = name
+    elif not isinstance(group, str) or not group:
+        raise ValueError("user.group: must be a non-empty string, got {!r}".format(group))
+    return name, group
+
+
 def user_home(user):
     """Home directory of the instance user: `user.home` if set, else /root for
     root (or an empty `user`), else /home/<name>."""
-    user = user or {}
-    if user.get("home"):
+    name, _ = user_owner(user)
+    if user and user.get("home"):
         return user["home"]
-    name = user.get("name") or "root"
     return "/root" if name == "root" else "/home/{}".format(name)
 
 
@@ -420,6 +439,16 @@ HOME_KEYS = ("name", "user", "group", "mode")
 _MODE_RE = re.compile(r"0?[0-7]{3}")
 
 
+def check_mode(where, mode, example="750"):
+    """Validate an octal mode string like '750' or '0644' (rejects unquoted
+    YAML ints such as 0750 -> 488 and non-octal strings)."""
+    if not isinstance(mode, str) or not _MODE_RE.fullmatch(mode):
+        raise ValueError("{} must be a quoted octal string like \"{}\", got {!r} "
+                         "(unquoted 0{} is the int {} in YAML)".format(
+                             where, example, mode, example.lstrip("0") or "0", int(example, 8)))
+    return mode
+
+
 def _dir_spec(value, what, allowed, name_required=True):
     """(path, {perm: value}) from a string-or-dict directory setting. Without
     `name_required`, a mapping may omit `name` (path None = the default)."""
@@ -434,9 +463,8 @@ def _dir_spec(value, what, allowed, name_required=True):
     if not value.get("name") and name_required:
         raise ValueError("{}: a mapping needs `name` (the path)".format(what))
     mode = value.get("mode")
-    if mode is not None and not (isinstance(mode, str) and _MODE_RE.fullmatch(mode)):
-        raise ValueError("{}.mode must be a quoted octal string like \"750\", got {!r} "
-                         "(unquoted 0750 is the int 488 in YAML)".format(what, mode))
+    if mode is not None:
+        check_mode(what + ".mode", mode)
     perms = {key: value[key] for key in allowed if key != "name" and value.get(key) is not None}
     return value.get("name"), perms
 
@@ -466,7 +494,13 @@ def split_dir_perms(settings):
     install, install_perms = _dir_spec(settings.get("install_dir"), "install_dir", INSTALL_DIR_KEYS)
     if install is not None:
         settings["install_dir"] = install
-    user = dict(settings.get("user") or {})
+    user = settings.get("user")
+    if user is None:
+        user = {}
+    elif not isinstance(user, dict):
+        raise ValueError("user: must be a mapping, got {!r}".format(user))
+    else:
+        user = dict(user)
     home, home_perms = _dir_spec(user.get("home"), "user.home", HOME_KEYS, name_required=False)
     if "home" in user:
         # {group, mode} without name: the default home (/home/<user>).
@@ -491,20 +525,25 @@ def dir_perms(settings):
     one directory would flap every run); an explicit install_dir value that
     contradicts the home's raises."""
     perms = settings.get("_dir_perms") or {}
-    user = settings.get("user") or {}
-    name = user.get("name", "root")
-    group = user.get("group", name)
+    user = settings.get("user")
+    name, group = user_owner(user)
     result = {}
 
     home_perms = perms.get("home") or {}
-    if home_perms and flag(user, "manage", False, "user"):
+    if home_perms and flag(user or {}, "manage", False, "user"):
         result["home"] = dict({"name": user_home(user), "user": name, "group": group}, **home_perms)
 
     path = settings.get("install_dir")
     if path:
         explicit = perms.get("install_dir") or {}
         home = result.get("home")
-        if home and home["name"].rstrip("/") == path.rstrip("/"):
+        same_as_home = False
+        if home:
+            if home["name"].startswith("/") and path.startswith("/"):
+                same_as_home = absolute_path(home["name"], "user.home") == absolute_path(path, "install_dir")
+            else:
+                same_as_home = home["name"].rstrip("/") == path.rstrip("/")
+        if same_as_home:
             clash = sorted(key for key in explicit if explicit[key] != home.get(key))
             if clash:
                 raise ValueError("install_dir is user.home ({}) but sets different {} - set "
@@ -585,7 +624,7 @@ def check_dir_isolation(expanded):
     is omitted, and memberships added by other states or by hand."""
     locks = {}
     for instance_name, settings in expanded.items():
-        instance_user = (settings.get("user") or {}).get("name", "root")
+        instance_user, _ = user_owner(settings.get("user"))
         for which, entry in dir_perms(settings).items():
             mode = entry.get("mode")
             if mode and mode[-1] in "0246":
@@ -597,8 +636,8 @@ def check_dir_isolation(expanded):
         user = settings.get("user") or {}
         if not flag(user, "manage", False, "user"):
             continue
-        name = user.get("name", "root")
-        member_of = {user.get("group", name)} | set(user.get("groups") or [])
+        name, group = user_owner(user)
+        member_of = {group} | set(user.get("groups") or [])
         if "gid" in user:
             gid = user["gid"]
             if not isinstance(gid, str) or gid.isdigit():
@@ -631,7 +670,7 @@ def check_path_claims(expanded, docker_plans):
     def claim(path, owner):
         if not isinstance(path, str) or not path.startswith("/"):
             return
-        path = posixpath.normpath(path)
+        path = absolute_path(path, owner)
         previous = owners.setdefault(path, owner)
         if previous != owner:
             clashes.append("{} ({} and {})".format(path, previous, owner))
@@ -674,11 +713,10 @@ def check_svc_root_owned(expanded):
         home = perms.get("home")
         if not home and flag(settings.get("user") or {}, "manage", False, "user"):
             user = settings["user"]
-            home = {"name": user_home(user), "user": user.get("name", "root")}
+            user_name, _ = user_owner(user)
+            home = {"name": user_home(user), "user": user_name}
         if home and home["user"] != "root":
-            path = entry["name"].rstrip("/")
-            home_path = home["name"].rstrip("/")
-            if path == home_path or path.startswith(home_path + "/"):
+            if path_inside(entry["name"], home["name"]):
                 problems.append("{}: install_dir {} is inside the home {} owned by {}".format(
                     instance_name, entry["name"], home["name"], home["user"]))
     if problems:
@@ -776,7 +814,7 @@ def merge_args(*layers):
     """
     non_empty = [layer for layer in layers if layer]
     if any(isinstance(layer, str) for layer in non_empty):
-        return non_empty[-1] if non_empty else []
+        return copy.deepcopy(non_empty[-1]) if non_empty else []
 
     def entries_of(layer):
         if not layer:
@@ -796,7 +834,7 @@ def merge_args(*layers):
     for entries in layer_entries:
         keys = [key for kind, key, _ in entries if kind == "key"]
         if len(set(keys)) != len(keys):
-            return non_empty[-1] if non_empty else []
+            return copy.deepcopy(non_empty[-1]) if non_empty else []
 
     order = []
     values = {}

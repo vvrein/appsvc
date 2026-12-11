@@ -1,6 +1,6 @@
 # vim: set ft=python:
 
-from salt://appsvc/lib/core.py import block_settings, check_map_key, dir_perms, flag, user_home
+from salt://appsvc/lib/core.py import block_settings, check_map_key, dir_perms, flag, user_home, user_owner
 
 import shlex
 
@@ -31,8 +31,7 @@ def parse_known_host(entry):
 
 def _manage_user(plan, prefix, user):
     sid = "_".join(prefix + ["user"])
-    name = user["name"]
-    group = user.get("group", name)
+    name, group = user_owner(user)
     home = user_home(user)
 
     plan.add("group.present", sid + "_group", name=group)

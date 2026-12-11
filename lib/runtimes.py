@@ -12,7 +12,7 @@ import os
 import re
 import shlex
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, deep_format, path_inside, user_home
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, block_settings, check_map_key, deep_format, path_inside, user_home, user_owner
 
 
 # ── runtimes: nvm, pyenv, tools, env_sh ───────────────────────────────────────
@@ -53,16 +53,6 @@ def runtime_layout(settings_user, home, instance_name):
     }
 
 
-def _conf_dict(what, conf, allowed):
-    """None/{} -> {}; anything but a mapping raises; unknown keys raise."""
-    if conf is None:
-        return {}
-    if not isinstance(conf, dict):
-        raise ValueError("{} must be a mapping, got {!r}".format(what, conf))
-    _check_unknown_keys(what, "", conf, allowed)
-    return conf
-
-
 def runtime_paths(user_name, home, instance_name, nvm=None, pyenv=None, env_sh=None, scope=None):
     """Public wrapper of _runtime_paths: errors name the instance."""
     try:
@@ -82,9 +72,9 @@ def _runtime_paths(user_name, home, instance_name, nvm=None, pyenv=None, env_sh=
     (-> None). Raises ValueError on a bad `env_sh` shape."""
     layout = runtime_layout(user_name, home, instance_name)
     fmt = lambda value: deep_format(value, scope or {})
-    nvm = _conf_dict("nvm", nvm, NVM_KEYS)
-    pyenv = _conf_dict("pyenv", pyenv, PYENV_KEYS)
-    env_sh = _conf_dict("shell_env", env_sh, ENV_SH_KEYS)
+    nvm = block_settings(nvm, "nvm", NVM_KEYS)
+    pyenv = block_settings(pyenv, "pyenv", PYENV_KEYS)
+    env_sh = block_settings(env_sh, "shell_env", ENV_SH_KEYS)
     if nvm.get("dir"):
         layout["nvm_dir"] = fmt(nvm["dir"])
     if pyenv.get("root"):
@@ -107,7 +97,7 @@ def _runtime_path(what, key, path):
     if not isinstance(path, str) or not _RUNTIME_PATH_RE.fullmatch(path):
         raise ValueError("{}: `{}` must be an absolute path of [A-Za-z0-9_./-] "
                          "characters, got {!r}".format(what, key, path))
-    return path.rstrip("/") or "/"
+    return absolute_path(path, "{}: `{}`".format(what, key))
 
 
 def _runtime_versions(what, versions, version_re):
@@ -133,7 +123,7 @@ def runtime_state_suffix(version):
 
 
 def _runtime_common(what, conf, allowed, layout_key, conf_key, layout):
-    conf = _conf_dict(what, conf, allowed)
+    conf = block_settings(conf, what, allowed)
     if not conf.get("versions"):
         return None
     base = _runtime_path(what, conf_key, conf.get(conf_key) or layout[layout_key])
@@ -289,15 +279,19 @@ def check_runtime_sharing(expanded):
     claims = {}
     problems = []
     for instance_name, settings in sorted(expanded.items()):
-        user = settings.get("user") or {}
-        user_name = user.get("name", "root")
+        user = settings.get("user")
         try:
+            user_name, _ = user_owner(user)
             paths = _runtime_paths(user_name, user_home(user), instance_name, settings.get("nvm"),
                                    settings.get("pyenv"), settings.get("shell_env"))
-            plans = (("nvm", "dir", nvm_plan(settings.get("nvm"), paths, user_name)),
-                     ("pyenv", "root", pyenv_plan(settings.get("pyenv"), paths, user_name)))
         except ValueError:
             continue
+        plans = []
+        for kind, dir_key, build in (("nvm", "dir", nvm_plan), ("pyenv", "root", pyenv_plan)):
+            try:
+                plans.append((kind, dir_key, build(settings.get(kind), paths, user_name)))
+            except ValueError:
+                continue
         for kind, dir_key, runtime in plans:
             if runtime is None:
                 continue
@@ -331,9 +325,8 @@ def _runtime_plans(settings, blocks):
     profile_line}. Pure; raises ValueError (naming the key) on bad input."""
     enabled = {"nvm", "pyenv", "tools", "shell_env"} if blocks is None else blocks
     with_env = "shell_env" in enabled
-    user = settings.get("user") or {}
-    user_name = user.get("name", "root")
-    user_group = user.get("group", user_name)
+    user = settings.get("user")
+    user_name, user_group = user_owner(user)
     name = settings["name"]
     paths = _runtime_paths(user_name, user_home(user), name, settings.get("nvm"),
                            settings.get("pyenv"), settings.get("shell_env"))

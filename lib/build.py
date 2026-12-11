@@ -18,7 +18,7 @@
 import yaml
 
 from salt://appsvc/compat.py import check_compat
-from salt://appsvc/lib/core.py import INSTALL_DIR_PLACEHOLDER, PILLAR_MISSING, check_map_key, minion_gate, pillar_gate, resolve_pillar_refs, append_at_path, check_dir_isolation, check_path_claims, check_svc_root_owned, check_install_dir_set, check_layer_keys, check_no_install_dir_used, check_vars, collect_scrape_jobs, expand, flag, join_args, merge_settings, parse_filter, select_instances, selected_blocks, split_dir_perms, user_home
+from salt://appsvc/lib/core.py import INSTALL_DIR_PLACEHOLDER, check_map_key, minion_gate, pillar_gate, resolve_pillar_refs, append_at_path, check_dir_isolation, check_path_claims, check_svc_root_owned, check_install_dir_set, check_layer_keys, check_no_install_dir_used, check_vars, collect_scrape_jobs, expand, flag, join_args, merge_settings, parse_filter, select_instances, selected_blocks, split_dir_perms, user_home, user_owner
 from salt://appsvc/lib/release.py import check_release_deferred, expand_release_phase, fetch_target, normalize_osarch
 from salt://appsvc/lib/runtimes.py import RUNTIME_PLACEHOLDERS, check_runtime_sharing, runtime_paths
 from salt://appsvc/lib/systemd.py import check_unit_names, systemd_plan
@@ -310,8 +310,8 @@ def build_plan(ctx):
         # produced install_dir/exec/user - avoids fragile nested-placeholder
         # syntax like "{svc[exec]}" in pillar/presets.
         svc = settings.get("svc") or {}
-        user = settings.get("user") or {}
-        user_name = user.get("name", "root")
+        user = settings.get("user")
+        user_name, user_group = user_owner(user)
         home = user_home(user)
         # Runtime paths (nvm_dir/pyenv_root/tools_dir/env_sh): per-user layout for a
         # non-root user, global for root, explicit nvm.dir/pyenv.root/shell_env.path win.
@@ -326,9 +326,9 @@ def build_plan(ctx):
                            env_sh=runtime["env_sh"],
                            exec=svc.get("exec", ""),
                            args=join_args(svc.get("args", []), svc["args_prefix"] if svc.get("args_prefix") is not None else "-"),
-                           user_name=user.get("name", "root"),
-                           user_group=user.get("group", user.get("name", "root")),
-                           home=user_home(user),
+                           user_name=user_name,
+                           user_group=user_group,
+                           home=home,
                            # Guarded on svc.source so a no-svc (or not-yet-resolved,
                            # e.g. grafana's intentionally-empty source pre-resolve)
                            # instance gets "" instead of fetch_target's ValueError.

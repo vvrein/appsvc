@@ -1,5 +1,8 @@
 # vim: set ft=python:
 
+from salt://appsvc/lib/core.py import user_owner
+
+
 def env_sh(plan, prefix, settings, env):
     """Write the generated env file that puts nvm / pyenv / tools on PATH, and
     (when a profile is configured) source it from that rc file. No-op when none
@@ -13,9 +16,7 @@ def env_sh(plan, prefix, settings, env):
 
     refs = [("file", sid)]
     if env["profile"]:
-        user = settings.get("user") or {}
-        user_name = user.get("name", "root")
-        user_group = user.get("group", user_name)
+        user_name, user_group = user_owner(settings.get("user"))
         # Ensure the rc file exists without touching its content.
         plan.add("file.managed", sid + "_profile", name=env["profile"], replace=False,
                  user=user_name, group=user_group)

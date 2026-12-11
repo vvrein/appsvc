@@ -996,3 +996,23 @@ def test_whole_string_validators_reject_line_breaks_in_core(value):
         _dir_spec({"name": "/a", "mode": "750" + value[-1]}, "d", ("name", "mode"))
     with pytest.raises(ValueError, match="quoted octal"):
         _dir_spec({"name": "/a", "mode": "7\n50"}, "d", ("name", "mode"))
+
+
+@pytest.mark.parametrize("install_dir", ["/home//svc/app", "/opt/../home/svc/app", "/home/svc/./app"])
+def test_check_svc_root_owned_normalizes_paths(install_dir):
+    with pytest.raises(ValueError, match="inside the home"):
+        check_svc_root_owned({"a": _svc_site({"name": install_dir, "user": "root", "group": "root"})})
+
+
+def test_dir_perms_normalizes_home_and_install_dir_equality():
+    clash = _site(home={"name": "/var/www/helium", **LOCK},
+                  install_dir={"name": "//var/www/./helium/", "mode": "755"})
+    with pytest.raises(ValueError, match="install_dir is user.home.*mode"):
+        dir_perms(clash)
+
+
+def test_merge_args_fallback_does_not_alias_input():
+    repeated = [{"remoteWrite.url": "a"}, {"remoteWrite.url": "b"}]
+    merged = merge_args([{"httpListenAddr": ":1"}], repeated)
+    merged[0]["remoteWrite.url"] = "mutated"
+    assert repeated[0]["remoteWrite.url"] == "a"

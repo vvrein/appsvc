@@ -3,7 +3,7 @@
 import posixpath
 import shlex
 
-from salt://appsvc/lib/core.py import block_settings, deep_format, flag, path_inside
+from salt://appsvc/lib/core.py import block_settings, deep_format, flag, path_inside, user_owner
 from salt://appsvc/lib/release.py import fetch_target, source_basename
 
 
@@ -320,6 +320,7 @@ def _data_dirs(plan, sid, svc, owner, after, program):
     but are not restart triggers - an ownership fix needs no restart."""
 
     refs = []
+    owner_name, owner_group = user_owner(owner)
     for index, data_dir in enumerate(svc.get("data_dirs", [])):
         # Recursive ownership over the program files (install_dir, or a
         # kind: file target) would hand them to the service user (H2 of #1).
@@ -328,8 +329,8 @@ def _data_dirs(plan, sid, svc, owner, after, program):
                              "list the writable directories below them instead".format(data_dir, program))
         plan.add("file.directory", sid + "_data_dir_" + str(index),
                  name=data_dir,
-                 user=owner.get("name", "root"),
-                 group=owner.get("group", owner.get("name", "root")),
+                 user=owner_name,
+                 group=owner_group,
                  makedirs=True,
                  recurse=["user", "group"],
                  require=after)

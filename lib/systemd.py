@@ -10,7 +10,7 @@ the pyobjects renderer parses), and tests load it through tests/conftest.py.
 import fnmatch
 import re
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, check_map_key, deep_format, flag, merge, user_home
+from salt://appsvc/lib/core.py import _check_unknown_keys, block_settings, check_map_key, deep_format, flag, merge, user_home
 
 
 # ── systemd units ────────────────────────────────────────────────────────────
@@ -65,17 +65,10 @@ def systemd_plan(systemd, instance_name, user=None):
 
     Old-shape keys (systemd.Unit/Service/Install/unit) are reported by
     compat.py before this runs; here they are just unknown keys."""
-    systemd = {} if systemd is None else systemd
-    if not isinstance(systemd, dict):
-        raise ValueError("systemd must be a mapping, got {!r}".format(systemd))
-    _check_unknown_keys("instance {}".format(instance_name), "systemd", systemd, SYSTEMD_KEYS)
+    systemd = block_settings(systemd, "instance {}: systemd".format(instance_name), SYSTEMD_KEYS)
     if not flag(systemd, "manage", True, "instance {}: systemd".format(instance_name)):
         return []
-    defaults = systemd.get("defaults")
-    defaults = {} if defaults is None else defaults
-    if not isinstance(defaults, dict):
-        raise ValueError("systemd.defaults must be a mapping, got {!r}".format(defaults))
-    _check_unknown_keys("systemd", "defaults", defaults, SYSTEMD_DEFAULTS_KEYS)
+    defaults = block_settings(systemd.get("defaults"), "systemd:defaults", SYSTEMD_DEFAULTS_KEYS)
     units = systemd.get("units")
     units = {} if units is None else units
     if not isinstance(units, dict):

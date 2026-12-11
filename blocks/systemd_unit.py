@@ -3,6 +3,7 @@
 import shlex
 
 from salt://appsvc/blocks/script.py import run_script
+from salt://appsvc/lib/core.py import user_owner
 
 # One unit per `systemd.units.<unit>` entry (lib/systemd.py:systemd_plan validates
 # and resolves names), system scope (/etc/systemd/system) or user scope
@@ -54,8 +55,8 @@ def systemd_unit(plan, prefix, settings, units, watch=None, require=None):
             continue
 
         if unit["scope"] == "user":
-            owner = dict(user=unit["user"], group=(settings.get("user") or {}).get("group") or unit["user"],
-                         makedirs=True)
+            _, user_group = user_owner(settings.get("user"))
+            owner = dict(user=unit["user"], group=user_group, makedirs=True)
         else:
             owner = dict(user="root", group="root")
         plan.add("file.managed", sid + "_unit",

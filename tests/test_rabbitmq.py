@@ -69,7 +69,7 @@ def test_manage_must_be_a_bool(manage):
 
 
 def test_block_must_be_a_mapping():
-    assert "rabbitmq must be a mapping" in error([])
+    assert "rabbitmq: must be a mapping" in error([])
 
 
 @pytest.mark.parametrize("section, where", [

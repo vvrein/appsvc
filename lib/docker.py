@@ -9,9 +9,10 @@ the pyobjects renderer parses), and tests load it through tests/conftest.py.
 """
 
 import copy
+import posixpath
 import re
 
-from salt://appsvc/lib/core.py import _MODE_RE, _check_unknown_keys, absolute_path, check_map_key, deep_format, flag, merge
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, block_settings, check_map_key, check_mode, deep_format, flag, merge
 
 
 # ── docker containers ────────────────────────────────────────────────────────
@@ -90,10 +91,11 @@ def render_env_file(variables):
 
 
 def _bind_target(bind):
-    """The container-side path of a bind `src:dst[:opts]` (a single-field
-    entry is an anonymous volume at that path)."""
+    """The normalized container-side path of a bind `src:dst[:opts]` (a
+    single-field entry is an anonymous volume at that path)."""
     parts = bind.split(":")
-    return parts[1] if len(parts) > 1 else parts[0]
+    target = parts[1] if len(parts) > 1 else parts[0]
+    return posixpath.normpath("/" + target.lstrip("/")) if target.startswith("/") else target
 
 
 def _container_name(raw, where):
@@ -134,10 +136,7 @@ def _environment_file(value, where):
     if isinstance(uid, bool) or not isinstance(uid, int) or uid < 0:
         raise ValueError("{}.target_uid is required and must be a numeric uid, got {!r} (appsvc cannot "
                          "resolve a user name inside an image)".format(where, uid))
-    mode = value.get("target_mode", "0400")
-    if not isinstance(mode, str) or not _MODE_RE.fullmatch(mode):
-        raise ValueError("{}.target_mode must be a quoted octal string like \"0400\", got {!r} "
-                         "(unquoted 0400 is the int 256 in YAML)".format(where, mode))
+    mode = check_mode(where + ".target_mode", value.get("target_mode", "0400"), example="0400")
     source = absolute_path(value.get("source"), where + ".source")
     variables = check_env(where + ".vars", value.get("vars") or {}, file=True)
     return {"source": source, "target": target, "target_uid": uid, "target_mode": mode, "vars": variables}
@@ -202,17 +201,10 @@ def docker_plan(docker, instance_name, config_keys=()):
 
     Each container is merge(docker.defaults, entry). `{container}` (the key) is
     filled in `name`, then `{container}` and `{container_name}` everywhere."""
-    docker = {} if docker is None else docker
-    if not isinstance(docker, dict):
-        raise ValueError("docker must be a mapping, got a {}".format(type(docker).__name__))
-    _check_unknown_keys("instance {}".format(instance_name), "docker", docker, DOCKER_KEYS)
+    docker = block_settings(docker, "instance {}: docker".format(instance_name), DOCKER_KEYS)
     if not flag(docker, "manage", True, "instance {}: docker".format(instance_name)):
         return []
-    defaults = docker.get("defaults")
-    defaults = {} if defaults is None else defaults
-    if not isinstance(defaults, dict):
-        raise ValueError("docker.defaults must be a mapping, got a {}".format(type(defaults).__name__))
-    _check_unknown_keys("docker", "defaults", defaults, CONTAINER_KEYS)
+    defaults = block_settings(docker.get("defaults"), "docker:defaults", CONTAINER_KEYS)
     containers = docker.get("containers")
     containers = {} if containers is None else containers
     if not isinstance(containers, dict):

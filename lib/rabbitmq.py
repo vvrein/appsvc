@@ -18,7 +18,7 @@ Errors name the pillar path and the instances, never a password.
 import re
 import urllib.parse
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, flag
+from salt://appsvc/lib/core.py import _check_unknown_keys, block_settings, flag
 
 ENDPOINT_KEYS = ("api_url", "api_user", "api_password")
 RABBITMQ_KEYS = ("manage", "defaults", "users", "vhosts")
@@ -26,14 +26,6 @@ USER_KEYS = ("password", "tags", "vhosts", "perms", "absent") + ENDPOINT_KEYS
 VHOST_KEYS = ("absent",) + ENDPOINT_KEYS
 PERMISSION_FIELDS = ("configure", "write", "read")
 _ID_UNSAFE = re.compile(r"[^A-Za-z0-9.-]")
-
-
-def _unknown(path, item, allowed):
-    """The block's own keys; entries go through core's _check_unknown_keys."""
-    unknown = sorted(str(key) for key in item if key not in allowed)
-    if unknown:
-        raise ValueError("{}: unknown key(s) {} - allowed: {}".format(
-            path, ", ".join(unknown), ", ".join(sorted(allowed))))
 
 
 def _name(path, key):
@@ -140,12 +132,10 @@ def rabbitmq_plan(section, instance):
     [] when `rabbitmq.manage` is false or there are no entries. `instance`
     is recorded for the cross-instance checks. Raises ValueError naming the
     pillar path (rabbitmq:users:<user>:...)."""
-    section = _mapping("rabbitmq", section)
-    _unknown("rabbitmq", section, RABBITMQ_KEYS)
+    section = block_settings(section, "rabbitmq", RABBITMQ_KEYS)
     if not flag(section, "manage", True, "rabbitmq"):
         return []
-    defaults = _mapping("rabbitmq:defaults", section.get("defaults"))
-    _check_unknown_keys("rabbitmq", "defaults", defaults, ENDPOINT_KEYS)
+    defaults = block_settings(section.get("defaults"), "rabbitmq:defaults", ENDPOINT_KEYS)
     users = _mapping("rabbitmq:users", section.get("users"))
     vhosts = _mapping("rabbitmq:vhosts", section.get("vhosts"))
 

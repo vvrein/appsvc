@@ -738,3 +738,34 @@ def test_a_shared_runtime_that_agrees_renders_and_an_own_dir_separates():
 def test_a_shared_runtime_with_another_rev_fails():
     with pytest.raises(ValueError, match=r"rev 'v2.4.0' vs 'v2.3.0'"):
         _build({"instances": {"one": _rt("pyenv", "3.12.4"), "two": _rt("pyenv", "3.12.4", rev="v2.3.0")}})
+
+
+def test_path_claims_and_runtime_sharing_normalize_double_slashes():
+    with pytest.raises(ValueError, match=r"/opt/shared \(one:dirs.d and two:dirs.d\)"):
+        _build({"instances": {"one": {"install_dir": None, "dirs": {"d": "/opt/shared"}},
+                              "two": {"install_dir": None, "dirs": {"d": "//opt/shared"}}}})
+    with pytest.raises(ValueError, match=r"nvm /usr/local/nvm is shared by one and two"):
+        _build({"instances": {"one": _rt("nvm", "20", dir="/usr/local/nvm"),
+                              "two": _rt("nvm", "22", dir="/usr/local//nvm")}})
+
+
+def test_runtime_sharing_still_checks_nvm_when_pyenv_is_invalid():
+    one = dict(_rt("nvm", "20"), pyenv={"versions": "not-a-list"})
+    with pytest.raises(ValueError, match=r"nvm /usr/local/nvm is shared by one and two"):
+        _build({"instances": {"one": one, "two": _rt("nvm", "22")}, "filter": "name: two"})
+
+
+def test_user_group_null_falls_back_to_user_name_everywhere():
+    states = _build({"instances": {"a": {
+        "install_dir": "/opt/a",
+        "user": {"manage": True, "name": "app", "group": None},
+        "config": {"c": {"name": "/opt/a/c", "contents": "grp={user_group}"}},
+        "dirs": {"d": "/opt/a/d"},
+    }}})
+    by_id = {s["id"]: s for s in states}
+    assert by_id["appsvc_a_user_group"]["kwargs"]["name"] == "app"
+    assert by_id["appsvc_a_user"]["kwargs"]["groups"] == ["app"]
+    assert by_id["appsvc_a_install_dir"]["kwargs"]["group"] == "app"
+    assert by_id["appsvc_a_dir_d"]["kwargs"]["group"] == "app"
+    assert by_id["appsvc_a_config_c"]["kwargs"]["group"] == "app"
+    assert by_id["appsvc_a_config_c"]["kwargs"]["contents"] == "grp=app"

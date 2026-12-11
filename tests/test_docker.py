@@ -112,11 +112,11 @@ def test_unknown_key_in_defaults_and_top_level_and_shapes():
         plan({"app": {"image": "x"}}, defaults={"bogus": 1})
     with pytest.raises(ValueError, match="docker: unknown key.*containerz"):
         docker_plan({"containerz": {}}, "shop")
-    with pytest.raises(ValueError, match="docker must be a mapping"):
+    with pytest.raises(ValueError, match="docker: must be a mapping"):
         docker_plan(["a"], "shop")
     with pytest.raises(ValueError, match="docker.containers must be a keyed map"):
         docker_plan({"defaults": SHIPPED["defaults"], "containers": ["a"]}, "shop")
-    with pytest.raises(ValueError, match="docker.defaults must be a mapping"):
+    with pytest.raises(ValueError, match="docker:defaults: must be a mapping"):
         docker_plan({"defaults": ["a"]}, "shop")
     with pytest.raises(ValueError, match="app: must be a mapping"):
         plan({"app": "x"})
@@ -467,11 +467,11 @@ def test_reserved_suffix_matches_the_helper():
 
 @pytest.mark.parametrize("value", [[], "", 0, False])
 def test_falsy_wrong_types_are_not_an_empty_docker(value):
-    with pytest.raises(ValueError, match="docker must be a mapping"):
+    with pytest.raises(ValueError, match="docker: must be a mapping"):
         docker_plan(value, "shop")
     with pytest.raises(ValueError, match="docker.containers must be a keyed map"):
         docker_plan({"containers": value}, "shop")
-    with pytest.raises(ValueError, match="docker.defaults must be a mapping"):
+    with pytest.raises(ValueError, match="docker:defaults: must be a mapping"):
         docker_plan({"defaults": value}, "shop")
     with pytest.raises(ValueError, match="docker.containers.app: must be a mapping"):
         docker_plan({"containers": {"app": value}}, "shop")
@@ -486,3 +486,10 @@ def test_null_docker_sections_are_empty():
 def test_environment_file_mode_rejects_line_breaks(mode):
     with pytest.raises(ValueError, match="target_mode must be a quoted octal"):
         one({"image": "x", "environment_file": {"target": "/a", "target_uid": 1, "target_mode": mode}})
+
+
+@pytest.mark.parametrize("bind", ["/host/x:/app/.env/:ro", "/host/x://app//.env:ro", "/host/x:/app/sub/../.env:ro"])
+def test_bind_target_collision_normalizes_paths(bind):
+    with pytest.raises(ValueError, match="mounts the environment_file target /app/.env"):
+        one({"image": "x", "binds": [bind],
+             "environment_file": {"target": "/app/.env", "target_uid": 33, "vars": {"A": "1"}}})
