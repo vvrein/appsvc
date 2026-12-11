@@ -108,18 +108,18 @@ def systemd_plan(systemd, instance_name, user=None):
             if not isinstance(value, dict):
                 raise ValueError("{}: {} must be a mapping, got {!r}".format(where, section, value))
             sections[section] = deep_format(value, {"unit": key, "unit_name": name})
-        if scope == "user":
-            service = sections.get("Service") or {}
-            for forbidden in ("User", "Group"):
-                if forbidden in service:
-                    raise ValueError("{}: Service.{} is meaningless in a user manager - remove it "
-                                     "(scope: user runs as the instance user)".format(where, forbidden))
-            wanted = (sections.get("Install") or {}).get("WantedBy")
-            if "multi-user.target" in (wanted if isinstance(wanted, (list, tuple)) else [wanted]):
-                raise ValueError("{}: Install.WantedBy multi-user.target does not exist in a user manager - "
-                                 "set Install.WantedBy: default.target (e.g. in systemd.defaults of a "
-                                 "user-scope preset)".format(where))
         if not delete:
+            if scope == "user":
+                service = sections.get("Service") or {}
+                for forbidden in ("User", "Group"):
+                    if forbidden in service:
+                        raise ValueError("{}: Service.{} is meaningless in a user manager - remove it "
+                                         "(scope: user runs as the instance user)".format(where, forbidden))
+                wanted = (sections.get("Install") or {}).get("WantedBy")
+                if "multi-user.target" in (wanted if isinstance(wanted, (list, tuple)) else [wanted]):
+                    raise ValueError("{}: Install.WantedBy multi-user.target does not exist in a user manager - "
+                                     "set Install.WantedBy: default.target (e.g. in systemd.defaults of a "
+                                     "user-scope preset)".format(where))
             exec_start = (sections.get("Service") or {}).get("ExecStart")
             if isinstance(exec_start, (list, tuple)):
                 exec_start = " ".join(str(e) for e in exec_start)

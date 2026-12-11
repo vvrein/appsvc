@@ -2,7 +2,7 @@
 
 import shlex
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, dir_perms, flag, path_inside, sources_containing, user_owner
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, check_mode, dir_perms, flag, path_inside, sources_containing, user_owner
 
 
 DIR_KEYS = ("name", "user", "group", "mode", "makedirs", "recurse")
@@ -31,10 +31,7 @@ def normalize_dirs(dirs, user_name, user_group):
         if not isinstance(name, str) or not name.startswith("/"):
             raise ValueError("dirs:{}: `name` must be an absolute path after expansion "
                              "(use {{home}}, not ~), got {!r}".format(key, name))
-        mode = item.get("mode", "755")
-        if not isinstance(mode, str):
-            raise ValueError("dirs:{}: `mode` must be a quoted string like \"750\", "
-                             "got {!r}".format(key, mode))
+        mode = check_mode("dirs:{}: `mode`".format(key), item.get("mode", "755"), example="750")
         kwargs = {
             "name": name,
             "user": item.get("user", user_name),

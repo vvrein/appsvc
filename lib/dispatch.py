@@ -121,7 +121,10 @@ def dispatch(plan, prefix, settings, blocks=None, web=None, units=None, containe
     docker_refs = []
     if on("docker"):
         if containers is None:
-            containers = docker_plan(settings.get("docker"), prefix[-1], list((settings.get("config") or {}).keys()))
+            cfg = settings.get("config")
+            if cfg is not None and not isinstance(cfg, dict):
+                raise ValueError("config must be a keyed map, got {!r}".format(cfg))
+            containers = docker_plan(settings.get("docker"), prefix[-1], list((cfg or {}).keys()))
         docker_refs = docker(plan, prefix, settings, containers, require=prepared + changed,
                              config_refs=config_refs, deploy=deploy, full=full)
     if on("commands"):

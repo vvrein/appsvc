@@ -235,3 +235,19 @@ def test_executable_false_or_inside_install_dir_renders():
     states = _plan({"exec": "/home/t/venv/bin/python /opt/t/a", "executable": False})
     assert "t_executable" not in states
     assert _plan({"executable": "/opt/t/b"})["t_executable"]["name"] == "/opt/t/b"
+
+
+@pytest.mark.parametrize("extra", [{"mode": "750"}, {"target": "/opt/t/bin"}])
+def test_archive_rejects_file_only_keys(extra):
+    with pytest.raises(ValueError, match=r"only applies to kind: file"):
+        _plan(extra)
+
+
+def test_archive_rejects_missing_source_and_incomplete_move():
+    with pytest.raises(ValueError, match="svc.source is empty"):
+        fetch_source(Plan(), ["t"], {"type": "t", "install_dir": "/opt/t", "user": {"name": "root"},
+                                     "svc": {"tar": {}}})
+    with pytest.raises(ValueError, match="svc.move.dst"):
+        _plan({"move": {"src": "/opt/t/a"}})
+    with pytest.raises(ValueError, match="svc.move.src"):
+        _plan({"move": {"dst": "/opt/t/b"}})

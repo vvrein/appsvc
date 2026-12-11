@@ -32,10 +32,14 @@ def select_commands(commands, phase, settings):
     gate. Skips entries for another phase (default: post) and entries gated
     by `when_set` when the named var (`vars.<name>`) is absent/falsy.
     """
-    for name, item in (commands or {}).items():
+    if commands is None:
+        return []
+    if not isinstance(commands, dict):
+        raise ValueError("commands must be a keyed map, got {!r}".format(commands))
+    for name, item in commands.items():
         check_command(name, item)
     selected = []
-    for name, item in (commands or {}).items():
+    for name, item in commands.items():
         if item.get("phase", "post") != phase:
             continue
         when = item.get("when_set")
@@ -149,7 +153,7 @@ def run_commands(plan, prefix, settings, phase, require=None, refs=None, skipped
         if runas == "root":
             del kwargs["runas"]             # Salt already runs as root
         if "stdin" in item:
-            kwargs.setdefault("output_loglevel", item.get("output_loglevel", "quiet"))
+            kwargs["output_loglevel"] = item.get("output_loglevel", "quiet")
         elif "output_loglevel" in item:
             kwargs["output_loglevel"] = item["output_loglevel"]
         emitted.append(plan.add("cmd.run", cmd_id, **kwargs))

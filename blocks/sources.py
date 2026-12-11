@@ -64,7 +64,11 @@ def sources(plan, prefix, settings, require=()):
 
     `require`: the account and its SSH identity (user_and_ssh), so a
     checkout never runs as a half-set-up user or with a stale key."""
-    entries = settings.get("sources") or {}
+    entries = settings.get("sources")
+    if entries is None:
+        return {}
+    if not isinstance(entries, dict):
+        raise ValueError("sources must be a keyed map, got {!r}".format(entries))
     sid = "_".join(prefix + ["source"])
     user_name = (settings.get("user") or {}).get("name", "root")
 

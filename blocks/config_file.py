@@ -6,7 +6,7 @@ import json
 
 import yaml
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, deep_format, flag, path_inside, sources_containing, user_owner
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, check_mode, deep_format, flag, path_inside, sources_containing, user_owner
 
 # Renders the instance's config file(s) from `settings["config"]`, a dict of
 # named entries each describing one file. The entry's key is available as
@@ -139,7 +139,11 @@ def config_files(plan, prefix, settings, source_refs=None, fetch_refs=()):
     source_refs = source_refs or {}
     install_dir = settings.get("install_dir")
 
-    config = settings.get("config", {})
+    config = settings.get("config")
+    if config is None:
+        return {}
+    if not isinstance(config, dict):
+        raise ValueError("config must be a keyed map, got {!r}".format(config))
     owner_name, owner_group = user_owner(settings.get("user"))
     sid = "_".join(prefix + ["config"])
     changed = {}
@@ -159,7 +163,7 @@ def config_files(plan, prefix, settings, source_refs=None, fetch_refs=()):
         kwargs = dict(name=item["name"],
                       user=item.get("user", owner_name),
                       group=item.get("group", owner_group),
-                      mode=item.get("mode", "644"),
+                      mode=check_mode("config:{}: `mode`".format(key), item.get("mode", "644"), example="644"),
                       makedirs=flag(item, "makedirs", True, "config:{}".format(key)))
         # Passed to file.managed only when set (unset = salt's defaults).
         # check_cmd: salt writes the new contents to a temporary file in

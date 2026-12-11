@@ -309,7 +309,8 @@ def build_plan(ctx):
         # Phase 2: a second pass for keys only resolvable once phase 1 has
         # produced install_dir/exec/user - avoids fragile nested-placeholder
         # syntax like "{svc[exec]}" in pillar/presets.
-        svc = settings.get("svc") or {}
+        svc = _mapping(settings.get("svc"), "appsvc:instances:{}: svc".format(instance_name))
+        venv = _mapping(settings.get("venv"), "appsvc:instances:{}: venv".format(instance_name))
         user = settings.get("user")
         user_name, user_group = user_owner(user)
         home = user_home(user)
@@ -338,7 +339,7 @@ def build_plan(ctx):
                            # Already resolved by phase 1 (venv.dir's default
                            # "{install_dir}/venv" self-resolves the same way
                            # install_dir/svc.source do - see WHITEPAPER.md §5).
-                           venv_dir=(settings.get("venv") or {}).get("dir", ""))
+                           venv_dir=venv.get("dir", ""))
         deferred = instance_name in selected and not resolve
         if deferred and "source" in svc and not svc["source"]:
             # A resolver fills this source (grafana's, pinned or latest), and
@@ -354,8 +355,8 @@ def build_plan(ctx):
             check_release_deferred(settings, instance_name)
 
         unit_plans[instance_name] = systemd_plan(settings.get("systemd"), instance_name, settings.get("user"))
-        docker_plans[instance_name] = docker_plan(settings.get("docker"), instance_name,
-                                                  list((settings.get("config") or {}).keys()))
+        config_map = _mapping(settings.get("config"), "appsvc:instances:{}: config".format(instance_name))
+        docker_plans[instance_name] = docker_plan(settings.get("docker"), instance_name, list(config_map.keys()))
         try:
             rabbitmq_plans[instance_name] = rabbitmq_plan(settings.get("rabbitmq"), instance_name)
         except ValueError as exc:

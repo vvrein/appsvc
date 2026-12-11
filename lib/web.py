@@ -119,10 +119,8 @@ def normalize_php_pools(pools, instance_name, user_name, user_group, defaults=No
                              .format(key, name))
         item = deep_format(item, {"pool": key, "pool_name": name, "php_version": version})
 
-        listen_mode = item.get("listen_mode", "0660")
-        if not isinstance(listen_mode, str):
-            raise ValueError("php_fpm.pools:{}: `listen_mode` must be a quoted string like "
-                             "\"0660\", got {!r}".format(key, listen_mode))
+        listen_mode = check_mode("php_fpm.pools:{}: `listen_mode`".format(key),
+                                 item.get("listen_mode", "0660"), example="0660")
 
         listen = item.get("listen", PHP_DEFAULT_LISTEN)
         if not isinstance(listen, str) or not listen.startswith("/"):
@@ -152,7 +150,7 @@ def normalize_php_pools(pools, instance_name, user_name, user_group, defaults=No
             "slow_log": slow_log,
             "slow_timeout": slow_timeout,
             "slow_trace_depth": slow_trace_depth,
-            "reload": flag(item, "reload", True, "php_fpm:pools:{}".format(name)),
+            "reload": flag(item, "reload", True, "php_fpm.pools:{}".format(key)),
             "config": config,
             "path": "/etc/php/{}/fpm/pool.d/{}.conf".format(version, name),
         })
@@ -167,6 +165,7 @@ ACME_CERT_DIR = "/opt/acme/cert"
 NGINX_VHOST_KEYS = ("name", "names", "acme_account", "ssl_cert", "ssl_key", "upstream",
                     "template", "vars", "log", "auth_basic")
 NGINX_LOG_KEYS = ("access", "error")
+AUTH_BASIC_KEYS = ("username", "password")
 
 
 def acme_cert_base(vhost_name, first_domain, cert_dir=ACME_CERT_DIR):
@@ -220,6 +219,12 @@ def normalize_nginx_vhosts(nginx, instance_name):
                 or not all(isinstance(n, str) and n for n in names)):
             raise ValueError("nginx.vhosts:{}: `names` must be a non-empty list of "
                              "server names, got {!r}".format(key, names))
+        seen_names = set()
+        for host in names:
+            low = host.lower()
+            if low in seen_names:
+                raise ValueError("nginx.vhosts:{}: duplicate server name {!r} in `names`".format(key, host))
+            seen_names.add(low)
 
         acme = item.get("acme_account")
         cert = item.get("ssl_cert")
@@ -249,14 +254,15 @@ def normalize_nginx_vhosts(nginx, instance_name):
         if not isinstance(auth_basic, list):
             raise ValueError("nginx.vhosts:{}: `auth_basic` must be a list of "
                              "{{username, password}}".format(key))
-        for auth in auth_basic:
-            if (not isinstance(auth, dict) or not auth.get("username")
-                    or "password" not in auth):
-                raise ValueError("nginx.vhosts:{}: each auth_basic entry needs `username` "
-                                 "and `password`, got keys {}".format(
-                                     key, sorted(auth) if isinstance(auth, dict) else type(auth).__name__))
         seen = set()
         for auth in auth_basic:
+            if not isinstance(auth, dict):
+                raise ValueError("nginx.vhosts:{}: each auth_basic entry needs `username` "
+                                 "and `password`, got {}".format(key, type(auth).__name__))
+            _check_unknown_keys("nginx.vhosts", "{}.auth_basic".format(key), auth, AUTH_BASIC_KEYS)
+            if not auth.get("username") or "password" not in auth:
+                raise ValueError("nginx.vhosts:{}: each auth_basic entry needs `username` "
+                                 "and `password`, got keys {}".format(key, sorted(auth)))
             user = auth["username"]
             if not isinstance(user, str) or any(c in user for c in ":\n\r"):
                 raise ValueError("nginx.vhosts:{}: auth_basic username {!r} must be a string "
@@ -324,10 +330,7 @@ def logrotate_plan(conf, php_pools, nginx_vhosts, user_name, user_group):
     /var/log/nginx/*.log, which its logrotate config already covers) are left
     out: logrotate aborts on a log listed by two configs. A path declared twice
     within the instance raises for the same reason."""
-    conf = conf or {}
-    if not isinstance(conf, dict):
-        raise ValueError("logrotate must be a mapping, got {!r}".format(conf))
-    _check_unknown_keys("logrotate", "(block)", conf, LOGROTATE_KEYS)
+    conf = block_settings(conf, "logrotate", LOGROTATE_KEYS)
 
     rotate = conf.get("rotate", 31)
     if not isinstance(rotate, int) or isinstance(rotate, bool) or rotate < 0:
@@ -338,7 +341,7 @@ def logrotate_plan(conf, php_pools, nginx_vhosts, user_name, user_group):
             frequency, ", ".join(LOGROTATE_FREQUENCIES)))
     mode = check_mode("logrotate.mode", conf.get("mode", "640"), example="640")
     skip = conf.get("skip", ["/var/log/nginx/*.log"])
-    if not isinstance(skip, list):
+    if not isinstance(skip, list) or not all(isinstance(g, str) for g in skip):
         raise ValueError("logrotate.skip must be a list of globs, got {!r}".format(skip))
 
     seen = {}
@@ -422,7 +425,8 @@ def web_plan(settings, instance_name, blocks=None):
     enabled = {"nginx", "php_fpm", "logrotate"} if blocks is None else blocks
     if not enabled & {"nginx", "php_fpm", "logrotate"}:
         return {"vhosts": [], "pools": [], "rotation": None, "log_dirs": []}
-    rotation = settings.get("logrotate") or {} if "logrotate" in enabled else {}
+    rotation = block_settings(settings.get("logrotate"), "instance {}: logrotate".format(instance_name), LOGROTATE_KEYS) \
+        if "logrotate" in enabled else {}
     rotate = "logrotate" in enabled and flag(rotation, "manage", True, "logrotate")
     # Empty unless nginx or rotation is selected. nginx and php_fpm go by
     # their lists (vhosts, pools); `manage: false` is "hands off"

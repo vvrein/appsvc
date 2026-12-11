@@ -40,7 +40,12 @@ def _manage_user(plan, prefix, user):
     user_kwargs.setdefault("home", home)
     user_kwargs.setdefault("password", "!")
     user_kwargs.setdefault("enforce_password", False)
-    user_kwargs["groups"] = [group] + [g for g in user.get("groups", []) if g != group]
+    extra_groups = user.get("groups")
+    if extra_groups is None:
+        extra_groups = []
+    elif not isinstance(extra_groups, list) or not all(isinstance(g, str) and g for g in extra_groups):
+        raise ValueError("user.groups: must be a list of group names, got {!r}".format(extra_groups))
+    user_kwargs["groups"] = [group] + [g for g in extra_groups if g != group]
 
     require = [("group", sid + "_group")]
     if "gid" not in user_kwargs:
@@ -82,10 +87,12 @@ def _manage_ssh(plan, prefix, ssh, name, group, home):
     refs = [plan.add("file.directory", sid + "_dir", name=ssh_dir, user=name, group=group, mode="700",
                      require=[("user", user_id)])]
 
-    for key_name, key in ssh.get("keys", {}).items():
+    keys = ssh.get("keys")
+    if keys is not None and not isinstance(keys, dict):
+        raise ValueError("ssh.keys: must be a keyed map, got {!r}".format(keys))
+    for key_name, key in (keys or {}).items():
         check_map_key("ssh.keys", key_name)   # the file name under ~/.ssh
         key_path = ssh_dir + "/" + key_name
-        pubkey_path = key_path + ".pub"
 
         refs.append(plan.add("file.managed", sid + "_key_" + key_name, name=key_path, user=name, group=group,
                              mode="600", contents=key, show_changes=False,   # a private key: no diff
@@ -95,26 +102,34 @@ def _manage_ssh(plan, prefix, ssh, name, group, home):
                  unless=pubkey_matches(key_path),
                  require=[("file", sid + "_key_" + key_name)])
 
-    if "authorized_keys" in ssh:
+    if ssh.get("authorized_keys") is not None:
+        auth_keys = ssh["authorized_keys"]
+        if not isinstance(auth_keys, list) or not all(isinstance(k, str) for k in auth_keys):
+            raise ValueError("ssh.authorized_keys: must be a list of strings, got {!r}".format(auth_keys))
         plan.add("file.managed", sid + "_authorized_keys",
                  name=ssh_dir + "/authorized_keys",
                  user=name, group=group, mode="600",
-                 contents="\n".join(ssh["authorized_keys"]),
+                 contents="\n".join(auth_keys),
                  require=[("file", sid + "_dir")])
 
-    if "config" in ssh:
+    if ssh.get("config") is not None:
+        if not isinstance(ssh["config"], str):
+            raise ValueError("ssh.config: must be a string, got {!r}".format(ssh["config"]))
         refs.append(plan.add("file.managed", sid + "_config",
                              name=ssh_dir + "/config",
                              user=name, group=group, mode="600",
                              contents=ssh["config"],
                              require=[("file", sid + "_dir")]))
 
-    if "known_hosts" in ssh:
+    if ssh.get("known_hosts") is not None:
         known = ssh["known_hosts"]
         timeout = known.get("timeout", 5)
         config = known.get("config", ssh_dir + "/known_hosts")
+        hosts = known.get("hosts")
+        if hosts is not None and not isinstance(hosts, list):
+            raise ValueError("ssh.known_hosts.hosts: must be a list, got {!r}".format(hosts))
 
-        for entry in known.get("hosts", []):
+        for entry in hosts or []:
             host, port, enc, key = parse_known_host(entry)
 
             refs.append(plan.add("ssh_known_hosts.present", sid + "_known_{}_{}_{}".format(host, port, enc),
@@ -132,7 +147,11 @@ def user_and_ssh(plan, prefix, settings):
     Returns (account refs, ssh refs): the user and its home, for whatever is
     owned by or runs as the account; the SSH identity a checkout uses."""
 
-    user = settings.get("user", {})
+    user = settings.get("user")
+    if user is None:
+        user = {}
+    elif not isinstance(user, dict):
+        raise ValueError("user: must be a mapping, got {!r}".format(user))
     where = "instance {}: ssh".format(prefix[-1])
     ssh = block_settings(settings.get("ssh"), where, SSH_KEYS)
     if ssh.get("known_hosts") is not None:

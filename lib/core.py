@@ -60,15 +60,16 @@ PILLAR_REF = re.compile(r"(?<![${])\{pillar:([^{}\s]+)\}(?!})")
 PILLAR_MISSING = object()
 
 
-def _pillar_value(path, lookup, where):
+def _pillar_value(path, lookup, where, allow_bool=False):
     value = lookup(path, PILLAR_MISSING)
     ref = "{pillar:" + path + "}"
     if value is PILLAR_MISSING:
         raise ValueError("{}: {} is not in pillar (to skip the instance without it: "
                          "when_pillar: {})".format(where, ref, path))
-    if isinstance(value, bool) or not isinstance(value, (str, int, float)):
-        raise ValueError("{}: {} must be a string or a number, got {!r}".format(
-            where, ref, type(value).__name__))
+    if (isinstance(value, bool) and not allow_bool) or not isinstance(value, (str, int, float, bool)):
+        expected = "a string, a number or a boolean" if allow_bool else "a string or a number"
+        raise ValueError("{}: {} must be {}, got {!r}".format(
+            where, ref, expected, type(value).__name__))
     placeholder = first_placeholder(value)
     if placeholder:
         raise ValueError("{}: {} holds {}, which appsvc would expand as a placeholder".format(
@@ -79,13 +80,15 @@ def _pillar_value(path, lookup, where):
 def resolve_pillar_refs(value, lookup, path=""):
     """Replace every {pillar:<path>} in strings anywhere inside `value`.
     `lookup(path, missing)` returns the pillar value or `missing`. A string that is
-    exactly one reference takes the value's own type (a port stays an int).
-    Raises ValueError naming the settings path and the reference."""
+    exactly one reference takes the value's own type (a port stays an int, and
+    outside `vars` a boolean stays a bool). Raises ValueError naming the
+    settings path and the reference."""
     if isinstance(value, str):
         where = path or "value"
         whole = PILLAR_REF.fullmatch(value)
         if whole:
-            return _pillar_value(whole[1], lookup, where)
+            in_vars = path == VARS_KEY or path.startswith(VARS_KEY + ".")
+            return _pillar_value(whole[1], lookup, where, allow_bool=not in_vars)
         return PILLAR_REF.sub(lambda match: str(_pillar_value(match[1], lookup, where)), value)
     if isinstance(value, dict):
         return {key: resolve_pillar_refs(item, lookup, "{}.{}".format(path, key) if path else str(key))
@@ -821,12 +824,16 @@ def merge_args(*layers):
             return []
         if isinstance(layer, dict):
             return [("key", key, value) for key, value in layer.items()]
+        if not isinstance(layer, list):
+            raise ValueError("svc.args must be a string, mapping or list, got {!r}".format(layer))
         entries = []
         for entry in layer:
             if isinstance(entry, str):
                 entries.append(("raw", entry, None))
-            else:
+            elif isinstance(entry, dict):
                 entries.extend(("key", key, value) for key, value in entry.items())
+            else:
+                raise ValueError("svc.args entry must be a string or mapping, got {!r}".format(entry))
         return entries
 
     layer_entries = [entries_of(layer) for layer in non_empty]
@@ -870,13 +877,17 @@ def join_args(args, prefix="-"):
         return args
     if isinstance(args, dict):
         items = [flag(key, value) for key, value in args.items()]
-    else:
+    elif isinstance(args, list):
         items = []
         for entry in args:
             if isinstance(entry, str):
                 items.append(entry)
-            else:
+            elif isinstance(entry, dict):
                 items.extend(flag(key, value) for key, value in entry.items())
+            else:
+                raise ValueError("svc.args entry must be a string or mapping, got {!r}".format(entry))
+    else:
+        raise ValueError("svc.args must be a string, mapping or list, got {!r}".format(args))
     return " ".join(items)
 
 

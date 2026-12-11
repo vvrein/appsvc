@@ -1016,3 +1016,22 @@ def test_merge_args_fallback_does_not_alias_input():
     merged = merge_args([{"httpListenAddr": ":1"}], repeated)
     merged[0]["remoteWrite.url"] = "mutated"
     assert repeated[0]["remoteWrite.url"] == "a"
+
+
+def test_pillar_refs_allow_whole_value_bool_outside_vars():
+    result = resolve_pillar_refs(
+        {"logrotate": {"manage": "{pillar:rabbitmq:off}"}}, _lookup)
+    assert result["logrotate"]["manage"] is False
+    with pytest.raises(ValueError, match=r"must be a string or a number, got 'bool'"):
+        resolve_pillar_refs({"config": {"c": {"contents": "x={pillar:rabbitmq:off}"}}}, _lookup)
+    with pytest.raises(ValueError, match=r"must be a string or a number, got 'bool'"):
+        resolve_pillar_refs({"vars": {"v": "{pillar:rabbitmq:off}"}}, _lookup)
+
+
+def test_args_helpers_reject_bad_entry_types():
+    with pytest.raises(ValueError, match="svc.args entry"):
+        merge_args([{"a": 1}], [123])
+    with pytest.raises(ValueError, match="svc.args entry"):
+        join_args([123])
+    with pytest.raises(ValueError, match="svc.args must be"):
+        join_args(123)

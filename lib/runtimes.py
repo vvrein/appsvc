@@ -12,7 +12,7 @@ import os
 import re
 import shlex
 
-from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, block_settings, check_map_key, deep_format, path_inside, user_home, user_owner
+from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, block_settings, check_map_key, check_mode, deep_format, path_inside, user_home, user_owner
 
 
 # ── runtimes: nvm, pyenv, tools, env_sh ───────────────────────────────────────
@@ -88,7 +88,7 @@ def _runtime_paths(user_name, home, instance_name, nvm=None, pyenv=None, env_sh=
         elif isinstance(profile, str) and profile:
             layout["profile"] = fmt(profile)
         else:
-            raise ValueError("env_sh:profile must be a path string or false, got {!r}".format(profile))
+            raise ValueError("shell_env:profile must be a path string or false, got {!r}".format(profile))
     return layout
 
 
@@ -233,10 +233,7 @@ def normalize_tools(tools, layout, user_name, user_group):
         target = item.get("target") or "{}/{}".format(layout["tools_dir"].rstrip("/"), key)
         if not isinstance(target, str) or not target.startswith("/"):
             raise ValueError("tools:{}: `target` must be an absolute path, got {!r}".format(key, target))
-        mode = item.get("mode", "755")
-        if not isinstance(mode, str):
-            raise ValueError("tools:{}: `mode` must be a quoted string like \"755\", "
-                             "got {!r}".format(key, mode))
+        mode = check_mode("tools:{}: `mode`".format(key), item.get("mode", "755"), example="755")
         kwargs = {"name": target, "source": source, "user": user_name, "group": user_group,
                   "mode": mode, "makedirs": True}
         if item.get("source_hash"):

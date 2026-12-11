@@ -189,3 +189,12 @@ def test_null_systemd_sections_are_empty():
 def test_unit_name_rejects_line_breaks(name):
     with pytest.raises(ValueError, match="invalid unit `name`"):
         systemd_plan(_sd({"main": {"name": name, "Service": {"ExecStart": "/bin/x"}}}), "crm")
+
+
+def test_delete_user_scope_unit_ignores_default_wanted_by_and_service_user():
+    defaults = dict(SD_DEFAULTS, Service={"User": "app", "Group": "app"},
+                    Install={"WantedBy": "multi-user.target"})
+    [unit] = systemd_plan({"defaults": defaults, "units": {"old": {"scope": "user", "delete": True}}},
+                          "crm", user={"name": "app"})
+    assert unit["delete"] is True and unit["scope"] == "user"
+    assert unit["path"] == "/home/app/.config/systemd/user/appsvc_crm_old.service"

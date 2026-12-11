@@ -33,6 +33,8 @@ def _fetch(svc):
     (lambda: user_and_ssh(Plan(), ["appsvc", "i"], {"user": {"name": "app", "manage": True},
                                                     "ssh": {"known_hosts": {"host": []}}}),
      "instance i: ssh.known_hosts", "host"),
+    (lambda: web_plan({"logrotate": {"manage": False, "typo": 1}}, "i", {"logrotate"}),
+     "instance i: logrotate", "typo"),
 ])
 def test_unknown_block_keys_fail_naming_the_block(run, where, bad):
     with pytest.raises(ValueError, match=r"^{}: unknown key\(s\) {} - allowed: ".format(where, bad)):
@@ -50,3 +52,58 @@ def test_block_settings_shapes():
     assert block_settings({"a": 1}, "w", ("a",)) == {"a": 1}
     with pytest.raises(ValueError, match="^w: must be a mapping, got 'x'"):
         block_settings("x", "w", ("a",))
+
+
+@pytest.mark.parametrize("override", [
+    {"logrotate": True},
+    {"user": ["bad"]},
+    {"config": ["bad"]},
+    {"sources": ["bad"]},
+    {"commands": ["bad"]},
+    {"svc": ["bad"]},
+    {"venv": ["bad"]},
+    {"user": {"manage": True, "name": "app", "groups": "wheel"}},
+    {"user": {"manage": True, "name": "app"}, "ssh": {"keys": ["bad"]}},
+    {"user": {"manage": True, "name": "app"}, "ssh": {"authorized_keys": "bad"}},
+    {"user": {"manage": True, "name": "app"}, "ssh": {"config": ["bad"]}},
+    {"user": {"manage": True, "name": "app"}, "ssh": {"known_hosts": {"hosts": "bad"}}},
+    {"install_dir": {"name": "/opt/x", "user": "root", "group": "root"},
+     "svc": {"source": "salt://x/y.py", "data_dirs": "/opt/x/data"}},
+])
+def test_wrong_section_types_raise_value_error(override):
+    with pytest.raises(ValueError):
+        _build({"instances": {"x": dict(PLAIN, **override)}})
+
+
+def test_null_optional_sections_and_subkeys_are_empty():
+    _build({"instances": {"x": dict(
+        PLAIN,
+        install_dir={"name": "/opt/x", "user": "root", "group": "root"},
+        config=None, sources=None, commands=None,
+        user={"manage": True, "name": "app", "groups": None,
+              "home": {"name": "/opt", "user": "root", "group": "root", "mode": "755"}},
+        ssh={"keys": None, "authorized_keys": None, "config": None, "known_hosts": None},
+        svc={"source": "salt://x/y.py", "data_dirs": None},
+    )}})
+
+
+@pytest.mark.parametrize("bad_mode", [384, "abc", "0644\n", "755\nuser = root"])
+@pytest.mark.parametrize("case", [
+    lambda m: {"config": {"c": {"name": "/etc/c", "contents": "x", "mode": m}}},
+    lambda m: {"install_dir": {"name": "/opt/x", "user": "root", "group": "root"},
+               "svc": {"source": "salt://x/y.py", "mode": m}},
+    lambda m: {"dirs": {"d": {"name": "/opt/d", "mode": m}}},
+    lambda m: {"tools": {"t": {"source": "https://x/t", "mode": m}}},
+    lambda m: {"php_fpm": {"pools": {"p": {"version": "8.3", "listen_mode": m}}}},
+    lambda m: {"logrotate": {"mode": m}},
+])
+def test_every_mode_key_requires_quoted_octal(case, bad_mode):
+    with pytest.raises(ValueError, match="quoted octal"):
+        _build({"instances": {"x": dict(PLAIN, **case(bad_mode))}})
+
+
+def test_runtimes_unknown_key_and_profile_error_formatting():
+    with pytest.raises(ValueError, match=r"instance x: nvm: unknown key\(s\) bogus"):
+        _build({"instances": {"x": dict(PLAIN, nvm={"bogus": 1})}})
+    with pytest.raises(ValueError, match=r"shell_env:profile must be a path string or false"):
+        _build({"instances": {"x": dict(PLAIN, shell_env={"profile": 123})}})

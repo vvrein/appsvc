@@ -424,3 +424,17 @@ def test_web_validators_reject_line_breaks(suffix, middle):
         _pools({"a": {"version": "8.3", "log": {"slow": "/l/s.log", "slow_timeout": spoil("5s")}}})
     with pytest.raises(ValueError, match="logrotate.mode"):
         logrotate_plan({"mode": spoil("640")}, [], [], "u", "g")
+
+
+def test_nginx_rejects_duplicate_names_and_unknown_auth_basic_keys():
+    with pytest.raises(ValueError, match="duplicate server name"):
+        normalize_nginx_vhosts({"vhosts": {"a": {"names": ["a.example.com", "A.example.com"],
+                                                 "upstream": "127.0.0.1:8000"}}}, "inst")
+    with pytest.raises(ValueError, match="unknown key.*extra"):
+        normalize_nginx_vhosts({"vhosts": {"a": {"names": ["a.example.com"], "upstream": "127.0.0.1:8000",
+                                                 "auth_basic": [{"username": "u", "password": "p", "extra": 1}]}}}, "inst")
+
+
+def test_logrotate_rejects_non_string_skip_entry():
+    with pytest.raises(ValueError, match="logrotate.skip"):
+        logrotate_plan({"skip": [123]}, [], [], "u", "g")
