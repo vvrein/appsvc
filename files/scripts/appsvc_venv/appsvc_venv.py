@@ -89,8 +89,7 @@ def base_interpreter(python):
 def _sha256sum_line(path):
     """One line of GNU `sha256sum -- path`, escaping included. Only backslash
     and newline are escaped; GNU also escapes a carriage return, so a
-    requirements path containing CR would differ and rebuild the venv once -
-    not worth handling (wontdo)."""
+    requirements path containing CR would differ and rebuild the venv once."""
     with open(path, "rb") as handle:
         digest = hashlib.sha256(handle.read()).hexdigest()
     if "\\" in path or "\n" in path:

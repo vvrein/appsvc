@@ -5,7 +5,7 @@ cross-instance scrape collection, the apply filter, user home,
 keyed-map key validation, source containment (`sources` targets), and svc.args
 merging/joining.
 
-Pure Python, no Salt imports: init.sls and the blocks import it with
+Pure Python, no Salt imports: formula modules import it with
 `from salt://appsvc/lib/core.py import ...` (one line per import - that is all
 the pyobjects renderer parses), and tests load it through tests/conftest.py.
 """
@@ -763,7 +763,7 @@ def check_map_key(what, key):
 def block_settings(value, where, allowed):
     """A block's own settings mapping, validated: None -> {}, a non-mapping or
     a key not in `allowed` raises naming `where` (a typo such as `source_hahs`
-    must fail, not silently drop a setting; H3 of #1)."""
+    must fail, not silently drop a setting)."""
     if value is None:
         return {}
     if not isinstance(value, dict):

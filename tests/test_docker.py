@@ -94,7 +94,7 @@ def test_null_pass_through_value_is_dropped():
     ({"image": "x", "name": "-bad"}, "invalid container `name`"),
     ({"image": "x", "name": "a b"}, "invalid container `name`"),
     ({"image": "x", "name": "{other}"}, "invalid container `name`"),
-    ({"image": "x", "name": "api.appsvc-old"}, "appsvc reserves"),     # H1 of #1
+    ({"image": "x", "name": "api.appsvc-old"}, "appsvc reserves"),
     ({"image": "x", "name": ""}, "`name` must be a non-empty string"),
     ({"image": "x", "shutdown_timeout": "30"}, "`shutdown_timeout` must be a number"),
     ({"image": "x", "shutdown_timeout": True}, "`shutdown_timeout` must be a number"),

@@ -118,7 +118,7 @@ def test_missing_subtree_is_an_empty_plan():
                        "load_file": load_file, "log": Log()}) == []
 
 
-# ── keys that become path components (codex item 6) ───────────────────────────
+# ── keys that become path components ──────────────────────────────────────────
 
 BAD_KEYS = ["a/b", "..", ".", "", "a b"]
 PLAIN = {"install_dir": "/srv/x"}
@@ -635,7 +635,7 @@ def test_a_deferred_latest_used_by_a_running_block_fails_the_render(lookups, ext
 
 @pytest.mark.parametrize("version", ["latest", "12.0.0"])
 def test_a_resolver_filled_source_leaves_svc_target_to_the_check(lookups, version):
-    # M9 of #1: grafana's source is filled by its resolver (pinned too); with
+    # Grafana's source is filled by its resolver (pinned too); with
     # svc filtered out, {svc_target} must not silently become "".
     instance = {"preset": "grafana", "svc": {"version": version},
                 "config": {"x": {"name": "/etc/x.conf", "contents": "bin={svc_target}\n"}}}
@@ -655,7 +655,7 @@ def test_a_deferred_check_spares_pinned_and_unselected_instances(lookups):
 
 
 def test_secret_bearing_files_emit_no_diff():
-    # H8 of #1: the rabbitmq_check preset's config holds the admin password.
+    # The rabbitmq_check preset's config holds the admin password.
     pillar = {"rabbitmq": {"admin": {"name": "admin", "password": "s3cret"}}}
     states = _build({"instances": {"rmq": {"preset": "rabbitmq_check"}}}, pillar=pillar)
     config = [e for e in states if e["state"] == "file.managed" and "s3cret" in json.dumps(e["kwargs"])]
@@ -706,7 +706,7 @@ def test_cfg_fails_on_a_non_mapping_step_and_defaults_on_absent_or_null():
      "/etc/appsvc/docker/web.env (one:config.env and two:docker.containers.web.environment_file)"),
 ])
 def test_a_host_path_declared_twice_fails(a, b, clash):
-    # M2 of #1: two desired contents/ownerships for one path flip every apply.
+    # Two desired contents/ownerships for one path flip every apply.
     with pytest.raises(ValueError, match="host paths declared more than once") as exc:
         _build({"instances": {"one": dict(a, install_dir=None), "two": dict(b, install_dir=None)}})
     assert clash in str(exc.value)
@@ -724,7 +724,7 @@ def _rt(kind, *versions, **extra):
 
 @pytest.mark.parametrize("kind", ["nvm", "pyenv"])
 def test_root_instances_with_different_runtime_defaults_fail(kind):
-    # M17 of #1: both set the default of /usr/local/<kind>, each its own.
+    # Both set the default of /usr/local/<kind>, each its own.
     with pytest.raises(ValueError, match=r"{} /usr/local/{} is shared by one and two, which differ: "
                                          r"default '1' vs '2'".format(kind, kind)):
         _build({"instances": {"one": _rt(kind, "1", "3"), "two": _rt(kind, "2", "1")}})

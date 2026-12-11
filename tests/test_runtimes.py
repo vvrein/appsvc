@@ -206,7 +206,7 @@ def test_runtime_plan_only_validates_selected_installs():
     ({"profile": "/home/helium/../root/.bashrc"}, "profile"),
 ])
 def test_non_root_shell_env_stays_in_the_home(shell_env, key):
-    # H10 of #1: a system-wide or another user's rc file would source the
+    # A system-wide or another user's rc file would source the
     # service user's runtimes for everyone.
     s = _settings(nvm=dict(NVM_BASE, versions=["20"]), shell_env=shell_env)
     with pytest.raises(ValueError, match="instance crm: shell_env:{} .* outside the home /home/helium".format(key)):

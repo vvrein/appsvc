@@ -2,7 +2,7 @@
 
 Php-fpm pools, nginx vhosts and the logrotate config composed from their logs.
 
-Pure Python, no Salt imports: init.sls and the blocks import it with
+Pure Python, no Salt imports: formula modules import it with
 `from salt://appsvc/lib/web.py import ...` (one line per import - that is all
 the pyobjects renderer parses), and tests load it through tests/conftest.py.
 """

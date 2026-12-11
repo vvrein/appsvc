@@ -311,7 +311,7 @@ def test_delete_missing_path_is_no_change(env, tmp_path):
 
 
 def test_delete_after_a_failed_daemon_reload_finishes_it(env, tmp_path):
-    # M3 of #1: the file went, the daemon-reload didn't happen; the manager
+    # The file went, the daemon-reload didn't happen; the manager
     # still has the unit loaded from this path (and running).
     path = tmp_path / UNIT
     env.state(reload="yes", FragmentPath=str(path))
@@ -536,7 +536,7 @@ def test_running_unit_with_past_restarts_is_healthy(env):
     ({"ActiveState": "failed", "SubState": "failed", "Result": "exit-code"}, "failed (result: exit-code)"),
 ])
 def test_unit_that_stops_between_the_checks_is_unhealthy(env, after, problem):
-    # M15 of #1: active at the first query, so not started; the health query
+    # Active at the first query, so not started; the health query
     # sees it gone. A clean exit must not read as healthy.
     env.state(after_show=after)
     proc = env.call("reconcile", UNIT)

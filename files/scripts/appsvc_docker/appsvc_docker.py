@@ -213,7 +213,7 @@ class Docker:
     def exists(self, name):
         """True/False only when docker answered; any other failure (daemon
         down, permission) raises, so no caller mistakes it for absence and
-        drops a marker or a kept container (H5 of #1)."""
+        drops a marker or a kept container."""
         try:
             result = subprocess.run(["docker", "container", "inspect", name], capture_output=True, text=True)
         except FileNotFoundError:

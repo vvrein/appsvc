@@ -3,7 +3,7 @@
 The `svc` path: the fetch target path and "latest" version resolution
 (GitHub/Grafana resolvers, resolve cache) - the only module that talks to the network.
 
-Pure Python, no Salt imports: init.sls and the blocks import it with
+Pure Python, no Salt imports: formula modules import it with
 `from salt://appsvc/lib/release.py import ...` (one line per import - that is all
 the pyobjects renderer parses), and tests load it through tests/conftest.py.
 """
@@ -172,7 +172,7 @@ def cached_get_json(url, cache_dir, ttl, timeout=10, headers=None):
         return entry["data"]
 
     with _file_lock(path + ".lock"):
-        entry = _read_cache_entry(path)  # double-check under lock
+        entry = _read_cache_entry(path)
         if _cache_fresh(entry, ttl):
             return entry["data"]
         try:
@@ -267,7 +267,8 @@ def github_versionsort_latest(svc, context=None):
 
     context = context or {}
     headers = _github_headers(context)
-    template = GITHUB_RELEASES_LIST_URL.replace("{repo}", repo_from_source(svc["source"]))
+    repo = repo_from_source(svc["source"])
+    template = GITHUB_RELEASES_LIST_URL.replace("{repo}", repo)
     candidates = []
     page = 1
     while True:
@@ -276,7 +277,7 @@ def github_versionsort_latest(svc, context=None):
             if release.get("draft") or release.get("prerelease"):
                 continue
             tag = latest_from_release(release)
-            key = _version_key(tag)
+            key = _version_key(tag, strip=())
             if key is not None:
                 candidates.append((key, tag))
         if len(releases) < 100:
@@ -284,7 +285,7 @@ def github_versionsort_latest(svc, context=None):
         page += 1
 
     if not candidates:
-        raise RuntimeError("no version-like GitHub releases found for {}".format(repo_from_source(svc["source"])))
+        raise RuntimeError("no version-like GitHub releases found for {}".format(repo))
     return {"version": max(candidates, key=lambda item: item[0])[1]}
 
 

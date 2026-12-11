@@ -337,7 +337,7 @@ def test_nginx_warn_lines_are_dropped_from_the_output(env):
 
 
 def test_a_conflicting_server_name_warning_is_reported(env):
-    # M12 of #1: nginx -t passes, but serves only one of the two blocks.
+    # nginx -t passes, but serves only one of the two blocks.
     env.stage("v\n")
     conflict = "2026/12/07 13:20:55 [warn] 1#1: conflicting server name \"a.example.com\" on 0.0.0.0:80, ignored"
     proc = env.call("echo '2026/12/07 13:20:55 [warn] 1#1: http2 is deprecated' >&2; "
@@ -348,13 +348,13 @@ def test_a_conflicting_server_name_warning_is_reported(env):
 
 
 
-# ── the state record (H6, M13 of #1) ─────────────────────────────────────────
+# ── the state record ──────────────────────────────────────────────────────────
 def _records(state_dir):
     return [json.loads(p.read_text()) for p in sorted(state_dir.glob("*.json"))]
 
 
 def test_a_run_killed_after_the_write_is_retested(env, state_dir):
-    # H6: SIGKILL between the live write and the reload runs no restore. The
+    # SIGKILL between the live write and the reload runs no restore. The
     # test command kills the helper (its parent) once the new bytes are live.
     env.live.write_text("old\n")
     env.stage("new\n")
@@ -382,7 +382,7 @@ def test_a_pending_record_alone_retests_through_the_cli(env, state_dir):
 
 
 def test_switching_the_reload_command_on_reloads_once(env):
-    # M13: reload: false installed the config with `true` as the reload.
+    # reload: false installed the config with `true` as the reload.
     env.stage("pool\n")
     env.call("true", "true")
     proc = env.call(env.mark("t"), env.mark("r"))

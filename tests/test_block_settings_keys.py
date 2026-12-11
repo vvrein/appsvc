@@ -1,4 +1,4 @@
-"""A block's own settings reject unknown keys (H3 of review #1): a typo such
+"""A block's own settings reject unknown keys: a typo such
 as `source_hahs` used to drop the setting silently (here: download
 verification)."""
 import pytest

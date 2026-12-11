@@ -174,7 +174,7 @@ def activate(staged, live, link, test, reload_cmd, dry_run):
     state = read_state(live)
     settled = new is not None and old == new and (not link or link_ok(link, live))
     # Live bytes equal to the staged ones are up to date only when this helper
-    # finished activating them with this reload command (H6, M13 of #1). With
+    # finished activating them with this reload command. With
     # no record yet (the first run of this helper version), they are taken as
     # they are: an upgrade must not reload every site and pool.
     why = unsettled(state, new, reload_cmd) if settled and state is not None else None

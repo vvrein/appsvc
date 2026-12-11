@@ -99,7 +99,6 @@ def dirs(plan, prefix, settings, require=()):
     sid = "_".join(prefix + ["dir"])
 
     entries = normalize_dirs(settings.get("dirs"), user_name, user_group)
-    # dirs run before sources: one inside a checkout would block the clone.
     check_dirs_outside_sources(entries, settings.get("sources"))
 
     refs = {}

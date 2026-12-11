@@ -23,18 +23,14 @@ SKIPPED = ("{name}: ci_deploy_only, left as is by a normal apply - deploy it fro
 
 
 def _unique(refs):
-    result = []
-    for ref in refs:
-        if ref not in result:
-            result.append(ref)
-    return result
+    return list(dict.fromkeys(refs))
 
 
 def _arg(name):
     return shlex.quote(name)
 
 
-def docker(plan, prefix, settings, containers, require=None, config_refs=None, deploy=None, full=False):
+def docker(plan, prefix, containers, require=None, config_refs=None, deploy=None, full=False):
     """Add the states of the instance's `containers` (lib/docker.py:docker_plan)
     and return the refs commands(post) should require: every container state
     and exec state emitted, and the _delete state (with its env-file removal)

@@ -34,19 +34,7 @@ def render_php_pool(pool):
     return body
 
 
-# php-fpm pools only - this block never installs PHP. Driven by
-# `settings["php_fpm"]["pools"]` (keyed map, see pillar.example):
-#
-#   php_fpm:
-#     pools:
-#       web:
-#         version: "8.3"            # required, MUST be a quoted string
-#         log:
-#           error: "{install_dir}/log/php/web.error.log"
-#           slow: "{install_dir}/log/php/web.slow.log"   # + slow_timeout (10), slow_trace_depth (0)
-#         config: |
-#           pm = dynamic
-#           pm.max_children = 20
+# php-fpm pools only - this block never installs PHP (see pillar.example).
 
 
 def php_fpm(plan, prefix, pools, log_refs=None):

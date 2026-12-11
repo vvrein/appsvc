@@ -101,9 +101,8 @@ def resolve_onchanges(cmd_name, spec, refs, skipped=()):
         else:
             raise ValueError("commands:{}: onchanges {}:{} - no such {} entry (declared: {})".format(
                 cmd_name, block, key, block, ", ".join(sorted(available)) or "none"))
-        for ref in picked:
-            if ref not in resolved:
-                resolved.append(ref)
+        resolved.extend(picked)
+    resolved = list(dict.fromkeys(resolved))
     if not resolved:
         raise ValueError("commands:{}: onchanges {!r} resolved to nothing (no {} declared) - "
                          "the command could never run".format(cmd_name, spec, "/".join(ONCHANGES_BLOCKS)))

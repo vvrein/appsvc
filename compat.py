@@ -1,7 +1,7 @@
 # vim: set ft=python:
 """appsvc compat: detect pillar shapes that a later appsvc version changed.
 
-Runs first in init.sls, on the RAW pillar layers - each appsvc:instances:<name>
+Runs first in lib/build.py, on the RAW pillar layers - each appsvc:instances:<name>
 and appsvc:presets:<name>, plus the appsvc mapping itself - before anything is
 merged: merging would hide an
 old shape under the new defaults, and checking layer by layer names the exact

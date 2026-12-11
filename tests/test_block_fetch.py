@@ -141,7 +141,7 @@ def test_archive_guard_gates_extract_move_and_executable():
     states = _plan({}, require=[("file", "t_install_dir")])
     guard = states["t_root_chain"]
     assert guard["require"] == [("file", "t_install_dir")]
-    # H2 of #1: the download's cache dir and the move target are root writes too
+    # The download's cache dir and the move target are root writes too
     assert guard["onlyif"] == [chain_check_command(["/opt/t", "/var/cache/salt/appsvc/t/t"])]
     assert guard["shell"] == "/bin/bash" and guard["name"].endswith("exit 1")
     assert states["t_archive"]["require"] == [("cmd", "t_root_chain")]
@@ -206,7 +206,7 @@ def test_archive_guard_covers_a_move_target_outside_install_dir():
 
 @pytest.mark.parametrize("data_dir", ["/opt/t", "/opt", "/opt/t/"])
 def test_data_dirs_must_not_contain_the_program_files(data_dir):
-    # H2 of #1: recursive ownership would hand install_dir to the service user.
+    # Recursive ownership would hand install_dir to the service user.
     with pytest.raises(ValueError, match="svc.data_dirs: .* contains the root-owned program files at /opt/t"):
         _plan({"data_dirs": [data_dir]})
     _plan({"data_dirs": ["/opt/t/data"]})
@@ -226,7 +226,7 @@ def test_data_dirs_must_not_contain_a_file_kind_target():
     ({"executable": "/opt/t/../x"}, "is outside install_dir"),
 ])
 def test_executable_outside_install_dir_fails_the_render(svc, words):
-    # H2 of #1: root sets the owner and mode of `executable`.
+    # Root sets the owner and mode of `executable`.
     with pytest.raises(ValueError, match=r"svc.executable .*{}.*set svc.executable: false".format(re.escape(words))):
         _plan(svc)
 

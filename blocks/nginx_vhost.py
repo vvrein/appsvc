@@ -109,21 +109,8 @@ def nginx_template_context(vhost, php_sockets=None):
     return context
 
 
-# nginx vhosts, one server group per `nginx.vhosts.<key>`: a built-in
-# reverse-proxy template (`upstream`) or a custom jinja `template`, optional TLS
-# via ACME DNS issuance or operator-supplied certs, optional HTTP basic auth.
-# Driven by `settings["nginx"]`:
-#
-#   nginx:
-#     manage: true
-#     vhosts:
-#       app:
-#         # name: "<instance>_<key>"   default; file, upstream, ACME, log name
-#         names: [app.example.com]
-#         acme_account: example_com    # OR ssl_cert + ssl_key, OR neither
-#         upstream: "127.0.0.1:9000"   # OR template: salt://... (+ vars: {...})
-#         auth_basic:
-#           - {username: admin, password: "..."}
+# nginx vhosts (see pillar.example): built-in reverse-proxy template or custom
+# jinja template, optional TLS (ACME or operator certs) and HTTP basic auth.
 
 
 def nginx_vhost(plan, prefix, vhosts, php_sockets, log_refs=None):

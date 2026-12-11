@@ -3,7 +3,7 @@
 Language runtimes: the per-user/global layout, nvm, pyenv, single-file tools
 (composer & co.) and the generated env_sh.
 
-Pure Python, no Salt imports: init.sls and the blocks import it with
+Pure Python, no Salt imports: formula modules import it with
 `from salt://appsvc/lib/runtimes.py import ...` (one line per import - that is all
 the pyobjects renderer parses), and tests load it through tests/conftest.py.
 """
@@ -256,10 +256,7 @@ def render_env_sh(plan):
     if plan.get("pyenv_root"):
         lines += ['export PYENV_ROOT="{}"'.format(plan["pyenv_root"]),
                   'export PATH="$PYENV_ROOT/bin:$PYENV_ROOT/shims:$PATH"']
-    dirs = []
-    for d in plan.get("tool_dirs") or []:
-        if d not in dirs:
-            dirs.append(d)
+    dirs = list(dict.fromkeys(plan.get("tool_dirs") or []))
     if dirs:
         lines.append('export PATH="{}:$PATH"'.format(":".join(dirs)))
     return "\n".join(lines) + "\n"
@@ -341,7 +338,7 @@ def _runtime_plans(settings, blocks):
             # Root's and every user's shells source what these name; the
             # files they source (nvm, pyenv, tools) belong to the service
             # user, so outside its home they would run its code as anyone
-            # (ADR 0023, H10 of #1).
+            # (ADR 0023).
             home = user_home(user)
             for key, value in (("path", path), ("profile", profile)):
                 if value and not path_inside(value, home):

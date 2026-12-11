@@ -1,5 +1,5 @@
 """Every appsvc boolean key takes a real bool: a quoted "false" or a {var}
-placeholder (a string) would count as true by truthiness (H4 of review #1)."""
+placeholder (a string) would count as true by truthiness."""
 import pytest
 
 from appsvc_blocks.config_file import config_files

@@ -398,7 +398,7 @@ def test_acme_certificate_records_are_per_account_and_main_domain():
 
 
 def test_two_built_in_vhosts_serving_one_name_fail():
-    # M12 of #1: nginx would serve only one of them and just warn.
+    # nginx would serve only one of them and just warn.
     plans = {"first": web_plan(_acme_vhosts(a={"names": ["A.example.com"]}), "first"),
              "second": web_plan(_acme_vhosts(b={"names": ["b.example.com", "a.example.com"]}), "second")}
     with pytest.raises(ValueError, match=r"nginx server_name 'a.example.com' is declared by both "

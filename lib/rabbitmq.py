@@ -217,7 +217,7 @@ def rabbitmq_endpoints(plans, selected, blocks):
     names the instances (never a password) and is raised for every applicable
     instance, selected or not."""
     by_url = {}
-    for instance, endpoints in plans.items():
+    for endpoints in plans.values():
         for item in endpoints:
             by_url.setdefault(item["url"], []).append(item)
 

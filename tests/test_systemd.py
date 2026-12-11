@@ -77,7 +77,7 @@ def test_systemd_plan_fails_loud(units, match):
 
 @pytest.mark.parametrize("remain", ["yes", True, "true", "on", "1"])
 def test_oneshot_with_remain_after_exit_is_accepted(remain):
-    # M15 of #1: without it the unit is inactive after its run and every
+    # Without it the unit is inactive after its run and every
     # apply would start it again.
     [unit] = systemd_plan(_sd({"main": {"Service": {"ExecStart": "x", "Type": "oneshot",
                                                      "RemainAfterExit": remain}}}), "crm")

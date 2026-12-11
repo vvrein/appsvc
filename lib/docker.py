@@ -3,7 +3,7 @@
 Docker containers (`docker` planning, container-name checks, environment
 files, CI variable merging).
 
-Pure Python, no Salt imports: init.sls and the blocks import it with
+Pure Python, no Salt imports: formula modules import it with
 `from salt://appsvc/lib/docker.py import ...` (one line per import - that is all
 the pyobjects renderer parses), and tests load it through tests/conftest.py.
 """

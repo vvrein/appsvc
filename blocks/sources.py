@@ -17,8 +17,8 @@ def git_source_state(key, source, user_name):
     """Derive `(function_name, kwargs)` for one `sources` entry: function_name is
     "latest" or "cloned" (`once: true`), kwargs are ready for Git.<function_name>.
 
-    `force_reset` is deliberately NOT defaulted (app.* defaults it to true,
-    which silently discards local changes on the server): unset, git.latest
+    `force_reset` is deliberately NOT defaulted (setting it true silently
+    discards local changes on the server): unset, git.latest
     fails loud on a dirty tree. Raises ValueError (naming the key) on a bad
     map key, missing/empty `git`, missing or non-absolute `target`, unknown
     keys, or `once: true` combined with a git.latest-only key."""

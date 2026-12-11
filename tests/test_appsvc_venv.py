@@ -203,7 +203,7 @@ def test_missing_requirements_file(env):
 
 @pytest.mark.parametrize("include", ["-r {}", "-r{}", "--requirement={}", "--constraint {}", "-c {}  # pinned"])
 def test_a_change_in_an_included_file_rebuilds(env, include):
-    # M7 of #1: pip follows -r/-c, so the digest must too (relative to the
+    # pip follows -r/-c, so the digest must too (relative to the
     # including file, recursively).
     (env.base / "sub").mkdir()
     nested = env.base / "sub" / "nested.txt"

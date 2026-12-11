@@ -36,11 +36,9 @@ from salt://appsvc/lib/plan.py import Plan
 APPSVC_KEYS = ("instances", "presets", "vars", "filter", "github_token", "_ci_deploy_docker_v1",
                "ci_deploy_docker_full")
 
-# Phase-1 placeholders (see the main loop).
 PHASE1_PLACEHOLDERS = ("name", "type", "version", "tag", "tag_vstrip", "tag_re", "tag_vstrip_re",
                        "osarch", "kernel_lower",
                        "cpuarch", "grain_id")
-# Placeholder names injected into the phase-2 scope (see below).
 PHASE2_PLACEHOLDERS = ("install_dir", "exec", "args", "user_name", "user_group", "svc_target", "venv_dir", "home",
                       # filled per systemd unit by lib/systemd.py:systemd_plan
                       "unit", "unit_name",
@@ -158,15 +156,15 @@ def build_plan(ctx):
 
     # Old pillar shapes (formats a later appsvc version changed) fail first, all at
     # once, each pointing at its CHANGELOG.md entry - see compat.py.
-    check_compat(instances, cfg("presets", {}), appsvc)
-    check_layer_keys(instances, cfg("presets", {}))
+    check_compat(instances, presets, appsvc)
+    check_layer_keys(instances, presets)
     # A misspelled or future top-level key (e.g. _ci_deploy_docker_v2 before it
     # exists) must fail, not silently deploy nothing.
-    unknown = sorted(str(key) for key in (appsvc if isinstance(appsvc, dict) else {}) if key not in APPSVC_KEYS)
+    unknown = sorted(str(key) for key in appsvc if key not in APPSVC_KEYS)
     if unknown:
         raise ValueError("appsvc: unknown key(s) {} - allowed: {}".format(", ".join(unknown), ", ".join(APPSVC_KEYS)))
-    deploy_full = flag(appsvc if isinstance(appsvc, dict) else {}, "ci_deploy_docker_full", False, "appsvc")
-    request = check_ci_request(cfg("_ci_deploy_docker_v1")) if "_ci_deploy_docker_v1" in (appsvc or {}) else None
+    deploy_full = flag(appsvc, "ci_deploy_docker_full", False, "appsvc")
+    request = check_ci_request(cfg("_ci_deploy_docker_v1")) if "_ci_deploy_docker_v1" in appsvc else None
 
     # Operator-defined placeholders: appsvc:vars is the bottom settings layer, under
     # the preset's and the instance's own `vars` (the later layer silently wins).
@@ -182,11 +180,11 @@ def build_plan(ctx):
     # checks above still cover it.
     # Every instance, before gating and filtering: the key is {name} in paths
     # (install_dir, logrotate, vhost/pool names) and the preset key is {type}.
-    for instance_name, instance in instances.items():
+    for instance_name in instances:
         check_map_key("appsvc:instances", instance_name)
     # Override keys too: they are looked up by the instance's `preset` string,
     # so an unquoted `123:` (a YAML number) would silently never apply.
-    for preset_name in cfg("presets", {}) or {}:
+    for preset_name in presets:
         check_map_key("appsvc:presets", preset_name)
     for instance_name, instance in instances.items():
         if (instance or {}).get("preset") is not None:
@@ -236,9 +234,9 @@ def build_plan(ctx):
             raise ValueError("appsvc:_ci_deploy_docker_v1 cannot be combined with appsvc:filter")
         if deploy_full:
             raise ValueError("appsvc:_ci_deploy_docker_v1 cannot be combined with appsvc:ci_deploy_docker_full")
-        if request["instance"] not in (declared or {}):
+        if request["instance"] not in declared:
             raise ValueError("appsvc:_ci_deploy_docker_v1: instance {!r} is not in appsvc:instances (declared: {})"
-                             .format(request["instance"], ", ".join(sorted(map(str, declared or {}))) or "none"))
+                             .format(request["instance"], ", ".join(sorted(map(str, declared))) or "none"))
         if request["instance"] not in instances:
             raise ValueError("appsvc:_ci_deploy_docker_v1: instance {!r} is not applied on this minion "
                              "(dropped by its {} gate)".format(request["instance"], dropped[request["instance"]]))
@@ -262,9 +260,9 @@ def build_plan(ctx):
 
     # Pass 1: merge + two-phase expand every instance into a fully formatted dict.
     expanded = {}
-    unit_plans = {}     # {instance: systemd_plan}, built once per instance
-    docker_plans = {}   # {instance: docker_plan}, likewise
-    rabbitmq_plans = {}  # {instance: rabbitmq_plan}, likewise
+    unit_plans = {}
+    docker_plans = {}
+    rabbitmq_plans = {}
     for instance_name, instance in instances.items():
         preset_name = instance.get("preset")
         preset = load_preset(preset_name) if preset_name else {}

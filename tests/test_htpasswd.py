@@ -89,7 +89,7 @@ def _plan(vhosts):
 def test_no_auth_basic_emits_file_absent_and_no_managed(kw):
     states = _plan(_vhosts(**kw))
     # removed only after the config without it is live: a failed activation
-    # restores the old config, which still reads the file (H7 of #1)
+    # restores the old config, which still reads the file
     assert states[("file.absent", "app_nginx_w_htpasswd")] == {
         "name": "/etc/nginx/htpasswd/app_w", "require": [("cmd", "app_nginx_w_activate")]}
     assert not [k for k in states if k[0] == "file.managed" and k[1].endswith("_htpasswd")]

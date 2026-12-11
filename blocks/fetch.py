@@ -78,12 +78,10 @@ def tar_extract_command(archive, install_dir, args="", unpack=""):
     return " ".join(parts)
 
 
-# `blocks/fetch.py` (formerly `fetch_archive.sls`) covers two fetch strategies:
-# "archive" (download, cache, optionally tar-extract - the original shape, and
-# still the right one for release tarballs) and "file" (a single script or
-# binary compared as-is via File.managed - the shape a plaintext daemon like
-# redis_check.py, or a bare binary, actually has). fetch_kind picks between
-# them; fetch_target computes the "file" destination.
+# `blocks/fetch.py` covers two fetch strategies: "archive" (download, cache,
+# optionally tar-extract) and "file" (a single script or binary compared as-is
+# via file.managed). fetch_kind picks between them; fetch_target computes the
+# "file" destination.
 
 ARCHIVE_SUFFIXES = (".tar.gz", ".tgz", ".tar.bz2", ".tbz2",
                     ".tar.xz", ".txz", ".tar.zst", ".tar")
@@ -211,7 +209,7 @@ def fetch_source(plan, prefix, settings, require=()):
     source_hash = svc.get("source_hash")
 
     # Root writes the download, the extract and the move target: each must sit
-    # in a root-owned chain, not only install_dir (H2 of #1).
+    # in a root-owned chain, not only install_dir (ADR 0023).
     file_scope = {"file": archive, "install_dir": install_dir}
     move = svc.get("move")
     if move is not None:
@@ -246,7 +244,7 @@ def fetch_source(plan, prefix, settings, require=()):
         raise ValueError("svc: `executable` must be a non-empty path or false, got {!r}".format(executable))
     version_stamp = flag(svc, "version_stamp", False, "svc")
     # Root chowns and chmods it: only inside install_dir, which the guard
-    # keeps in a root-owned chain (H2 of #1). Anywhere else, e.g. a venv
+    # keeps in a root-owned chain (ADR 0023). Anywhere else, e.g. a venv
     # interpreter the service user owns, say executable: false.
     if executable and not (executable.startswith("/") and path_inside(executable, install_dir)):
         raise ValueError("svc.executable {!r}{} is outside install_dir {}: root would set its owner "
@@ -340,7 +338,7 @@ def _data_dirs(plan, sid, svc, owner, after, program):
         raise ValueError("svc.data_dirs must be a list of paths, got {!r}".format(data_dirs))
     for index, data_dir in enumerate(data_dirs):
         # Recursive ownership over the program files (install_dir, or a
-        # kind: file target) would hand them to the service user (H2 of #1).
+        # kind: file target) would hand them to the service user (ADR 0023).
         if path_inside(program, data_dir):
             raise ValueError("svc.data_dirs: {} contains the root-owned program files at {}; "
                              "list the writable directories below them instead".format(data_dir, program))

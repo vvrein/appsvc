@@ -8,42 +8,10 @@ import yaml
 
 from salt://appsvc/lib/core.py import _check_unknown_keys, absolute_path, check_map_key, check_mode, deep_format, flag, path_inside, sources_containing, user_owner
 
-# Renders the instance's config file(s) from `settings["config"]`, a dict of
-# named entries each describing one file. The entry's key is available as
-# `{confname}` within the entry, so a filename can be declared once (as the key)
-# instead of repeated in `name`:
-#
-#   config:
-#     custom.ini:                          # {confname} == "custom.ini"
-#       name: "{install_dir}/conf/{confname}"
-#       format: ini                        # optional: yaml (default), ini, json
-#       contents: {server: {http_port: 3000}}  # dict/list -> rendered via format; strings used verbatim
-#     extra:
-#       name: "{install_dir}/extra.conf"
-#       source: salt://my-formula/files/extra.conf.jinja
-#       template: jinja
-#     secrets.env:
-#       name: "{install_dir}/secrets.env"
-#       mode: "600"
-#       show_changes: false                # no diff in salt's output (secrets)
-#       contents: "TOKEN=...\n"
-#     sudoers:
-#       name: /etc/sudoers.d/app
-#       mode: "440"
-#       contents: "app ALL=(root) NOPASSWD: /usr/bin/systemctl restart app\n"
-#       check_cmd: /usr/sbin/visudo -c -f  # gets the new file appended; written only on exit 0
-#       tmp_dir: /etc/sudoers.d            # where that file is created (salt's default: its cwd)
-#     app.yaml:
-#       name: /etc/app/app.yaml
-#       contents: {...}
-#       check_cmd: "/usr/local/bin/app check --config"   # the binary this apply fetches
-#       require: [svc]                     # so it waits for that fetch; a failed one blocks the write
-#
-# This deliberately stays narrower than _include/file_manager - it covers the
-# common case of explicitly named files per instance.
-
-
-# Render a config-file body from structured `contents` in a chosen format.
+# Renders the instance's config file(s) from `settings["config"]` (keyed map,
+# see pillar.example). Each entry's key is available as `{confname}` within the
+# entry so a filename can be declared once as the key instead of repeated in
+# `name`.
 
 
 def render_config(contents, fmt="yaml"):

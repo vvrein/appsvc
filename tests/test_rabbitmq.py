@@ -453,7 +453,7 @@ def test_payload_is_stable_under_reordered_pillar():
 
 
 def test_api_url_errors_hide_credentials():
-    # H9 of #1: render errors land in Salt's output.
+    # Render errors land in Salt's output.
     for url in ("http://u:s3cret@mq:15672", "http://u:s3cret@mq:x", "ftp://u:s3cret@mq:1"):
         with pytest.raises(ValueError) as exc:
             _check_url("rabbitmq", url)

@@ -479,7 +479,7 @@ def test_without_timeout_docker_stop_uses_the_containers_own(env):
 
 @pytest.mark.parametrize("command", ["delete", "clear", "replace", "restore"])
 def test_an_unreachable_daemon_fails_and_keeps_the_marker(env, command):
-    # H5 of #1: a failed inspect is not "no container"; delete/clear must not
+    # A failed inspect is not "no container"; delete/clear must not
     # report success and drop the marker (or a kept container) on it.
     env.state(containers=["shop-app", "shop-app.appsvc-old"])
     env.call("mark", "--container", "shop-app")
