@@ -3,10 +3,10 @@
 # Every setting appsvc understands, with its default and whether it is
 # required. Uncommented keys are required (in the shape shown); commented keys
 # are optional and show their default. presets/<preset>.yaml each end with an
-# "Expected usage" section (ready-made services: vlserver, vlagent, vmserver,
-# vmagent, vmauth, grafana, exporter_node, exporter_mysqld, exporter_redis,
-# exporter_ping, redis_check, rabbitmq_check). The second half of this file is
-# complete instances without a preset.
+# "Expected usage" section (ready-made services: binwave, vlserver, vlagent,
+# vmserver, vmagent, vmauth, grafana, exporter_node, exporter_mysqld,
+# exporter_redis, exporter_ping, redis_check, rabbitmq_check). The second half
+# of this file is complete instances without a preset.
 #
 # How layers merge, gating, filters: docs/usage/readme.md.
 # Placeholders ({name}, {install_dir}, {user_name}, vars, ...):
@@ -26,7 +26,7 @@ appsvc:
   #                             # (union); `block: <names>` applies only those blocks:
   #                             # user install_dir dirs pyenv nvm tools shell_env
   #                             # sources config svc venv php_fpm commands systemd docker
-  #                             # cron nginx logrotate. Unselected instances are still
+  #                             # cron nginx logrotate rabbitmq. Unselected instances are still
   #                             # merged (scrape collection, unit-name checks) but not applied.
 
   # ci_deploy_docker_full: false  # optional, default false. true: a normal apply that also
@@ -227,7 +227,7 @@ appsvc:
       #                         # render fails otherwise); what the service writes goes
       #                         # here, or into `dirs` for big storage (not recursive)
       #   # kind: archive only -
-      #   tar:                  # optional, default: extract everything
+      #   tar:                  # optional; omit to skip extraction, {} to extract everything
       #     args: "--strip-components=1"   # optional: extra tar flags
       #     unpack: "app-{tag}"   # optional: member(s) to extract
       #   move:                 # optional: rename after extraction ({file} = archive)

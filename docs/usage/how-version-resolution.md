@@ -52,8 +52,10 @@ vmagent carries `latest` until a full apply
 
 ## Rate limits and the cache
 
-Responses are cached on the render host under `{cache_dir}/resolve/` for
-`resolve_cache_ttl` seconds (`defaults.yaml`: 1 hour; `0` disables), so a
+Responses are cached on the render host under `<cache_dir>/resolve/` (using
+`defaults.yaml`'s `cache_dir`, `/var/cache/salt/appsvc`; not an instance
+placeholder) for `resolve_cache_ttl` seconds (`defaults.yaml`: 1 hour; `0`
+disables), so a
 highstate over many minions makes one request per URL and resolves `latest`
 to one version. A failed refresh serves the last known value instead of
 failing the render.

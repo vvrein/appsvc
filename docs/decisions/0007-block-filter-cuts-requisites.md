@@ -15,4 +15,4 @@ requisite for every selection.
 
 The `latest` lookup under a block clause without `svc` was a known
 limitation here (TODO item 23); ADR 0006 now skips it and fails the render
-if a running block needs the release.
+if any block of the instance needs the release.

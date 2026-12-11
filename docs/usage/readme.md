@@ -213,7 +213,9 @@ then the instance's ([placeholders.md](placeholders.md#your-own-vars)).
 
 ## Dispatch order
 
-Per instance, blocks run in this order:
+The `rabbitmq` block merges endpoints across all selected instances and runs
+first (before per-instance blocks). Then, per instance, blocks run in this
+order:
 
 `user_ssh` -> `install_dir` -> `dirs` -> `pyenv` -> `nvm` -> `tools` ->
 `env_sh` -> `sources` -> `fetch` -> `config_file` -> `venv` -> log dirs ->
@@ -253,12 +255,13 @@ reuses a password another formula's pillar already holds.
 - References anywhere in the merged settings, `vars` included, resolve
   against the full pillar before any other placeholder.
 - A string that is exactly one reference takes the value's type (a port
-  stays a number).
+  stays a number; outside `vars`, a boolean stays a bool).
 - The render fails if the path is missing (gate the instance with
-  `when_pillar` instead), if the value is not a string or a number, or if it
-  contains a `{identifier}` that a later pass would expand.
-- Not in `preset` and `when_pillar`: appsvc reads those before references
-  are resolved, so they must be literal.
+  `when_pillar` instead), if the value is not a string or a number (or a bool
+  for a whole-value reference outside `vars`), or if it contains a
+  `{identifier}` that a later pass would expand.
+- Not in `preset`, `only_on_minion`, and `when_pillar`: appsvc reads those
+  before references are resolved, so they must be literal.
 - The value lands wherever you use it: in a config file with `mode: "0600"`
   it stays private; in a command it shows in the state output.
 
@@ -270,11 +273,11 @@ So `manage` doesn't mean "this block is in pillar". Its default differs by
 kind of block:
 
 - **Blocks driven by a list**: `systemd.units`, `docker.containers`,
-  `nginx.vhosts`, `php_fpm.pools`. The entries decide; no entries, nothing is
-  rendered. `manage` defaults to `true` and `manage: false` only means "hands
-  off": nothing is rendered even with entries (also a preset's). `nvm`/`pyenv`
-  (`versions`), `config`, `commands`, `cron`, `dirs` have no `manage` at all,
-  only their entries.
+  `nginx.vhosts`, `php_fpm.pools`, `rabbitmq`. The entries decide; no entries,
+  nothing is rendered. `manage` defaults to `true` and `manage: false` only
+  means "hands off": nothing is rendered even with entries (also a preset's).
+  `nvm`/`pyenv` (`versions`), `sources`, `tools`, `config`, `commands`, `cron`,
+  `dirs` have no `manage` at all, only their entries.
 - **Single-resource blocks**: `user`, `venv`. Their defaults alone describe a
   real resource (`user.name: root`, `venv.dir: {install_dir}/venv`), so only
   an explicit `manage: true` creates or changes it. Default `false`.

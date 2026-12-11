@@ -41,5 +41,6 @@ the checkout is assumed to exist.
 - If a filtered apply did create the target, remove the directory and run
   the full apply.
 - Revisit if this happens in practice. The guard above is the planned fix.
-- Not covered by this decision: `venv.dir` inside a checkout requires only
-  the fetch, even in a full apply. Defaults keep it in `{install_dir}/venv`.
+- `venv` now also requires `sources` in a full apply (`lib/dispatch.py`), while
+  dropping that requisite when `sources` is filtered out. Defaults keep
+  `venv.dir` in `{install_dir}/venv`.

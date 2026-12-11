@@ -39,9 +39,10 @@ A key appsvc doesn't know fails the render rather than being ignored:
   `nginx`, `php_fpm`, `ssh`, `docker`, `systemd`, `logrotate`, `rabbitmq`, ...);
 - a key inside a block's entry (a unit, container, vhost, pool, cron job, ...).
 
-Two places pass keys through to Salt instead, so a typo there is Salt's to
-catch: `user` (any other `user.present` argument) and a docker container's
-`docker_container.running` arguments.
+One place passes extra keys through to Salt instead, so a typo there is Salt's
+to catch: `user` (any other `user.present` argument). Docker container keys are
+checked against the allowed `docker_container.running` pass-through set at
+render time.
 
 ## Boolean keys take only true/false
 

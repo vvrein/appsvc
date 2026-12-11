@@ -11,6 +11,43 @@ recognises the old shape itself, which says more than a version number could.
 
 ## 0.2
 
+### Changed: path canonicalization, stricter validation, requisites and helper fixes
+
+- **Normalized path checks:** `check_svc_root_owned`, `check_path_claims`,
+  `dir_perms`, `runtime_paths` and docker bind targets all canonicalize POSIX
+  paths (collapsing leading `//`, `/./`, `..` and trailing `/`) before
+  comparing or checking containment.
+- **Whole-value `{pillar:...}` booleans:** a whole-value `{pillar:...}`
+  reference outside `vars` may now resolve to a boolean, matching
+  `docs/usage/compatibility.md`.
+- **Stricter block validation:**
+  - `logrotate` is validated against its allowed keys even when `manage: false`
+    or wrong-typed; `config`, `user`, `ssh`, `svc`, `venv`, `sources`,
+    `commands` and `logrotate.skip` raise clear `ValueError`s on `null` or
+    wrong types.
+  - `mode` values in `config`, `svc`, `dirs`, `tools` and `php_fpm` are
+    validated as 3- or 4-digit octal modes at render time.
+  - `svc.target` and `svc.mode` are rejected on `kind: archive` instances
+    (file-only keys).
+  - Duplicate domain names (case-insensitive) within `nginx.vhosts.<k>.names`
+    and unknown keys in `nginx.vhosts.<k>.auth_basic` entries are rejected.
+  - `systemd.units.<k>` with `scope: user` and `delete: true` no longer fails
+    on inherited `Service.User`/`Group` or `Install.WantedBy: multi-user.target`.
+- **Owner & requisite fixes:** `user.group: null` consistently falls back to
+  `user.name` across every block. `config`, `tools`, `shell_env`, `log_dirs`,
+  `cron` (for the instance user) and user-scope systemd unit files now require
+  `account` (and `install_dir` / parent `dirs` where paths lie inside them),
+  and `venv`'s inline requirements file requires `install_dir`.
+- **Preset secret defaults:** `presets/vmauth.yaml` sets `mode: "600"` and
+  `show_changes: false` on `auth.config.yml`; `presets/redis_check.yaml` sets
+  `show_changes: false` on `redis_check.yaml`.
+- **Target helpers:** `appsvc-docker` raises on daemon/permission errors during
+  `image inspect` and reports marker removal in `delete`; `appsvc-activate`
+  restores the prior state record on rollback and avoids saying `"old config
+  restored"` when a pending retest fails; `appsvc-acme --dry-run` compares
+  domains as a set; `appsvc-rabbitmq --dry-run` prefixes planned actions with
+  `"would: "`; all six `appsvc_*` helpers print their full summary in `--help`.
+
 ### Changed: stricter render checks from review #1
 
 Nothing to change in a pillar that renders today unless it does one of the
@@ -528,7 +565,7 @@ appsvc:
 A var can't take a reserved placeholder name (`name`, `type`, `version`,
 `tag`, `install_dir`, `exec`, `args`, `user_name`, `user_group`, `home`,
 `unit`, `vhost`, `pool`, `file`, ... - see `RESERVED_PLACEHOLDERS` in
-`init.sls`): set the setting itself, e.g. top-level `install_dir:`. A cycle
+`lib/build.py`): set the setting itself, e.g. top-level `install_dir:`. A cycle
 between vars fails the render.
 
 Detected by: `appsvc:globals`, or a top-level key of an instance or a pillar

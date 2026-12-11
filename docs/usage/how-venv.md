@@ -28,7 +28,9 @@ service-writable data.
 
 ## Which Python
 
-The `appsvc_venv` and `appsvc_unit` helpers run with the target's Salt interpreter,
+The target helpers (`appsvc_venv`, `appsvc_unit`, `appsvc_activate`,
+`appsvc_acme`, `appsvc_docker`, `appsvc_rabbitmq`) all run with the target's
+Salt interpreter,
 identified by the `pythonexecutable` grain. Salt renders its path into the
 helpers' shebangs, so the path must be free of whitespace. To run a helper
 from a checkout, invoke it with `python3`.

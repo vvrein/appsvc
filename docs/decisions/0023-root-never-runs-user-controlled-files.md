@@ -56,7 +56,9 @@ can modify.**
     nothing. It gates the extract, move, executable and `kind: file` states, and
     waits for the home and install_dir states so a first apply that fixes
     ownership passes. It catches what render cannot see: directories made by
-    hand or by another formula.
+    hand or by another formula. (Amended later: `chain_guard` also checks
+    `cache_dir` and `svc.move.dst`'s directory, and `svc.executable` must lie
+    inside `install_dir` or be set to `false`.)
 - **What a service writes** goes to explicitly declared service-owned
   directories: `svc.data_dirs` (recursive ownership) or `dirs` (a single
   directory, non-recursive; for storage with millions of files).

@@ -47,8 +47,8 @@ blocks share, what `build`/`dispatch` need, and `core` ([ADR 0022](docs/decision
 
 - **ctx** (built by `init.sls`; `lib/build.py` documents it):
   - `appsvc`: the `appsvc` pillar subtree (`{}` when absent);
-  - `pillar_lookup(path)`: the value at a `:`-separated path of the whole
-    pillar, or `PILLAR_MISSING` (for `when_pillar` and `pillar:` refs);
+  - `pillar_lookup(path, missing)`: the value at a `:`-separated path of the
+    whole pillar, or `missing` as given (for `when_pillar` and `pillar:` refs);
   - `grains`: `{"id", "osarch", "kernel", "cpuarch"}`;
   - `load_file(salt_url, missing_ok=False)`: the contents of a `salt://` file
     (`defaults.yaml`, presets), `get_salt_file`;
@@ -142,7 +142,8 @@ gather is cross-instance, so it gets its own.
 1. **Load preset** (`load_preset`) — parse `presets/<name>.yaml` once per run
    (`_preset_cache`), deep-merged with any `appsvc:presets:<name>` pillar
    override.
-2. **Merge** — `settings = merge_settings(defaults, preset, instance)`. Dicts merge
+2. **Merge** — `settings = merge_settings(defaults, {"vars": global_vars}, preset, instance)`
+   (omitting `global_vars` when empty). Dicts merge
    recursively; everything else (incl. **lists**) is replaced wholesale by the
    more-specific layer. Directory shorthands merge as mappings and structured
    `svc.args` merge by flag name ([0003](docs/decisions/0003-list-merge-wholesale-svc-args.md)).
@@ -159,7 +160,7 @@ gather is cross-instance, so it gets its own.
    The render-time network step runs for selected instances; unselected ones still format (so they can
    be gathered) but keep their unresolved `version`/`tag`. A `block:` clause without `svc` skips
    it for every instance: an unresolved `latest` then leaves the release placeholders literal, and
-   `check_release_deferred` fails the render if a block that runs still uses one
+   `check_release_deferred` fails the render if any block of the instance still uses one
    ([0006](docs/decisions/0006-filter-gates-resolution-and-dispatch.md), amendment).
 4. **Expand placeholders, two passes** (`expand`, §5). Uniform: scrape stanzas
    are expanded by this same pass, in the producer's own scope — there is no
@@ -191,7 +192,8 @@ placeholder after its dependencies, then formats the settings. A cycle
 fails the render with the instance name and the chain of placeholder names.
 
 - **Phase 1** supplies grain identity (`osarch`, `kernel_lower`, `cpuarch`,
-  `grain_id`), instance identity (`name`, `type`, `version`, `tag`, `tag_vstrip`),
+  `grain_id`), instance identity (`name`, `type`, `version`, `tag`, `tag_vstrip`,
+  `tag_re`, `tag_vstrip_re`),
   and the instance's `vars`. This resolves paths and release URLs templated from
   that identity.
 - **Phase 2** adds `install_dir`, `exec`, `args`, `user_name`, `user_group`,
@@ -200,12 +202,13 @@ fails the render with the instance name and the chain of placeholder names.
 
 Block-local expansion fills in values only known while planning or rendering
 that block. Examples include `{file}` and `{binary}` for archive fetching,
-`{confname}` for config files, and the unit, vhost, and pool placeholders.
+`{confname}` for config files, `{container}` and `{container_name}` for docker
+containers, and the unit, vhost, and pool placeholders.
 
 ## 6. Dispatch & the `changed`/`watch` contract
 
 `dispatch(plan, prefix, settings, blocks)` (`lib/dispatch.py`) runs, per instance, in fixed order
-(`blocks` from `appsvc:filter block:`, None = all; see §5):
+(`blocks` from `appsvc:filter block:`, None = all; see §4):
 
 ```
 user_and_ssh → install_dir → dirs → pyenv → nvm → tools → env_sh → sources
@@ -319,8 +322,6 @@ Archive presets exercise more than one version and source resolver.
 VictoriaMetrics-family presets use
 GitHub release tags and source templates; `grafana` uses Grafana's version and
 packages APIs because the tarball URL is API data, not a stable format string.
-Standalone `victoriametrics/`/`grafana/` formulas already exist and remain the
-production path — these presets are not replacements or a migration invitation.
 
 ## 9. Testing
 
@@ -339,7 +340,7 @@ stop at the plan; `init.sls:emit` is not in them.
 every low chunk to match the plan `build_plan` makes from the same pillar:
 order, ids, functions, kwargs, and `(module, id)` requisites converted to
 `{module: id}`. It needs docker and an image with `salt-call`
-(`APPSVC_SALT_IMAGE=<image>`, e.g. a client repo's `dbuild` image) and is
+(`APPSVC_SALT_IMAGE=<image>`) and is
 skipped without one. Run it when changing `init.sls`.
 
 - **A refactor must leave them untouched.** A diff is a bug.
