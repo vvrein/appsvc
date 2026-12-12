@@ -5,6 +5,11 @@ host, each described in pillar.
 
 Target systems: Debian-based (apt, systemd), Debian itself first of all.
 
+> **Upstream:** `appsvc` is developed and maintained in
+> [github.com/vvrein/appsvc](https://github.com/vvrein/appsvc) and may be
+> mirrored or merged as snapshots into other repositories (such as
+> `microdevops-formula`). Please submit issues and pull requests upstream.
+
 ## What it does, and what it doesn't
 
 appsvc is built to take an application from "the host is ready" to "the code
