@@ -58,17 +58,20 @@ log_level: warning
 LOW_KEYS = ("state", "fun", "__id__", "__sls__", "__env__", "order")
 
 
-def _show_low_sls(tmp_path):
-    (tmp_path / "pillar").mkdir()
+def _show_low_sls(tmp_path, sls="appsvc", appsvc=None, pillar=None):
+    pillar_dir = tmp_path / "pillar"
+    pillar_dir.mkdir(exist_ok=True)
     (tmp_path / "minion").write_text(MINION)
-    (tmp_path / "pillar" / "top.sls").write_text("base: {'*': [appsvc]}\n")
-    (tmp_path / "pillar" / "appsvc.sls").write_text(yaml.safe_dump(dict(PILLAR, appsvc=APPSVC), sort_keys=False))
+    (pillar_dir / "top.sls").write_text("base: {'*': [appsvc]}\n")
+    data = dict(PILLAR if pillar is None else pillar,
+                appsvc=APPSVC if appsvc is None else appsvc)
+    (pillar_dir / "appsvc.sls").write_text(yaml.safe_dump(data, sort_keys=False))
     result = subprocess.run(
         ["docker", "run", "--rm", "--network", "none", "--entrypoint", "",
          "-v", "{}:/etc/salt/minion:ro".format(tmp_path / "minion"),
-         "-v", "{}:/srv/pillar:ro".format(tmp_path / "pillar"),
+         "-v", "{}:/srv/pillar:ro".format(pillar_dir),
          "-v", "{}:/srv/states/appsvc:ro".format(os.path.realpath(ROOT)),
-         IMAGE, "salt-call", "--local", "--out=json", "state.show_low_sls", "appsvc"],
+         IMAGE, "salt-call", "--local", "--out=json", "state.show_low_sls", sls],
         capture_output=True, text=True, timeout=300)
     out = result.stdout
     assert result.returncode == 0 and "{" in out, result.stderr[-2000:] + out[-2000:]
@@ -110,3 +113,33 @@ def test_emit_hands_the_plan_to_salt_unchanged(tmp_path):
     gated = {name for name in ("gmissing", "goff", "gon")
              if any(c["__id__"].startswith("appsvc_{}_".format(name)) for c in low)}
     assert gated == {"gon"}
+
+
+def test_stage_sls_entrypoints_and_multi_sls_apply(tmp_path):
+    ep = {"api_url": "http://mq.internal:15672", "api_user": "admin", "api_password": "secret"}
+    staged = {"instances": {
+        "boot": {"install_dir": None, "stage": "bootstrap",
+                 "cron": {"gc": {"schedule": "@daily", "cmd": "true"}},
+                 "rabbitmq": {"defaults": ep, "vhosts": {"/boot": {}}}},
+        "db": {"install_dir": None, "stage": "infra",
+               "cron": {"gc": {"schedule": "@daily", "cmd": "true"}}},
+        "vm": {"preset": "vmagent", "svc": {"version": "v1.100.0"}},
+        "shop": {"install_dir": None,
+                 "cron": {"gc": {"schedule": "@daily", "cmd": "true"}},
+                 "rabbitmq": {"defaults": ep, "vhosts": {"/shop": {}}}},
+    }}
+    for stage in ("bootstrap", "infra", "monitoring", "app"):
+        low = _show_low_sls(tmp_path, sls="appsvc." + stage, appsvc=staged, pillar={})
+        plan = _build(staged, pillar={}, stage=stage)
+        assert [(c["state"], c["fun"], c["__id__"]) for c in low] == \
+            [tuple(e["state"].split(".", 1)) + (e["id"],) for e in plan]
+
+    # Applying two stage SLS files in one Salt run with a shared RabbitMQ broker
+    # succeeds without duplicate state IDs.
+    combined = _show_low_sls(tmp_path, sls="appsvc.bootstrap,appsvc.app", appsvc=staged, pillar={})
+    ids = [c["__id__"] for c in combined]
+    assert len(ids) == len(set(ids))
+    assert "appsvc_rabbitmq_bootstrap_mq.internal_15672" in ids
+    assert "appsvc_rabbitmq_app_mq.internal_15672" in ids
+    assert "appsvc_boot_cron_gc" in ids and "appsvc_shop_cron_gc" in ids
+    assert not any(i.startswith("appsvc_vm_") or i.startswith("appsvc_db_") for i in ids)

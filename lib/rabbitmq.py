@@ -47,10 +47,14 @@ def _mapping(path, value):
     return value
 
 
-def endpoint_id(url):
-    """The state ID of the endpoint `url` (already checked by _check_url)."""
+def endpoint_id(url, stage=None):
+    """The state ID of the endpoint `url` (already checked by _check_url).
+    Qualified with `stage` when invoked from a stage SLS entrypoint
+    (`appsvc.<stage>`) so applying several stage SLS files in one Salt run
+    cannot emit duplicate state IDs for a shared broker."""
     parts = urllib.parse.urlsplit(url)
-    return "appsvc_rabbitmq_{}_{}".format(_ID_UNSAFE.sub("_", parts.hostname.lower()), parts.port)
+    prefix = "appsvc_rabbitmq_{}_".format(stage) if stage else "appsvc_rabbitmq_"
+    return "{}{}_{}".format(prefix, _ID_UNSAFE.sub("_", parts.hostname.lower()), parts.port)
 
 
 def _redacted(url):
@@ -203,7 +207,7 @@ def _who(instances):
     return ("instance " if len(names) == 1 else "instances ") + ", ".join(names)
 
 
-def rabbitmq_endpoints(plans, selected, blocks):
+def rabbitmq_endpoints(plans, selected, blocks, stage=None):
     """Merge the endpoint dicts of every applicable instance (`plans`:
     {instance: rabbitmq_plan(...)}), fail on conflicts, and return the
     payload per endpoint, from the `selected` instances only:
@@ -304,5 +308,5 @@ def rabbitmq_endpoints(plans, selected, blocks):
         payload["vhosts"] = dict(sorted(payload["vhosts"].items()))
         payload["users"] = dict(sorted(payload["users"].items()))
         payload["permissions"].sort(key=lambda p: (p["user"], p["vhost"]))
-        result.append({"id": items[0]["id"], "payload": payload})
+        result.append({"id": endpoint_id(url, stage=stage), "payload": payload})
     return result

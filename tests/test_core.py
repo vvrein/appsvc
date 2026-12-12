@@ -3,6 +3,8 @@ from collections import OrderedDict
 import pytest
 
 from appsvc_lib.core import (
+    DEFAULT_STAGE,
+    STAGES,
     minion_gate,
     pillar_gate,
     resolve_pillar_refs,
@@ -10,6 +12,7 @@ from appsvc_lib.core import (
     check_dir_isolation,
     check_install_dir_set,
     check_no_install_dir_used,
+    check_stage,
     check_svc_root_owned,
     check_map_key,
     collect_scrape_jobs,
@@ -361,6 +364,65 @@ def test_select_instances_presetless_only_matched_by_name():
 
 def test_select_instances_no_match_is_empty():
     assert select_instances(_merged_fixture(), {"name": ["nope*"]}) == set()
+
+
+def test_check_stage_and_layer_keys():
+    assert check_stage(None) == DEFAULT_STAGE == "app"
+    for stage in STAGES:
+        assert check_stage(stage) == stage
+    for bad, match in (
+        ("ops", "unknown stage 'ops'"),
+        ("mon*", "unknown stage"),
+        (123, "unknown stage"),
+        (True, "unknown stage"),
+        ("{pillar:x:stage}", "without \\{pillar:...\\}"),
+        ("{name}", "never expanded"),
+    ):
+        with pytest.raises(ValueError, match=match):
+            check_stage(bad)
+    check_layer_keys({"a": {"stage": "bootstrap"}, "b": {"stage": None}},
+                     {"p": {"stage": "monitoring"}})
+    with pytest.raises(ValueError, match=r"appsvc:instances:a: stage: unknown stage 'nope'"):
+        check_layer_keys({"a": {"stage": "nope"}}, {})
+    with pytest.raises(ValueError, match=r"appsvc:presets:p: stage: unknown stage 'nope'"):
+        check_layer_keys({}, {"p": {"stage": "nope"}})
+
+
+def test_parse_filter_stage_clause():
+    assert parse_filter("stage: bootstrap monitoring; name: vm*") == {
+        "stage": ["bootstrap", "monitoring"],
+        "name": ["vm*"],
+    }
+    with pytest.raises(ValueError, match="stage ops unknown"):
+        parse_filter("stage: ops")
+    with pytest.raises(ValueError, match="stage mon\\* unknown"):
+        parse_filter("stage: mon*")
+    with pytest.raises(ValueError, match="no globs"):
+        parse_filter("stage: ")
+
+
+def test_select_instances_stage_and_boolean_semantics():
+    instances = OrderedDict([
+        ("boot1", {"stage": "bootstrap"}),
+        ("infra1", {"stage": "infra", "preset": "db"}),
+        ("vm_main", {"stage": "monitoring", "preset": "vmserver"}),
+        ("node1", {"stage": "monitoring", "preset": "exporter_node"}),
+        ("shop", {"preset": "shop"}),          # omitted stage -> app
+        ("blog", {"stage": None}),             # null stage -> app
+    ])
+    # stage alone
+    assert select_instances(instances, parse_filter("stage: app")) == {"shop", "blog"}
+    assert select_instances(instances, parse_filter("stage: bootstrap infra")) == {"boot1", "infra1"}
+    # stage AND (name OR preset)
+    assert select_instances(instances, parse_filter("stage: monitoring; name: vm*")) == {"vm_main"}
+    assert select_instances(instances, parse_filter("stage: monitoring; name: boot*; preset: exporter_*")) == {"node1"}
+    assert select_instances(instances, parse_filter("stage: app; name: vm*")) == set()
+    # external effective stages override raw dict (preset-inherited stage)
+    raw = {"vm": {"preset": "vmagent"}, "shop": {}}
+    assert select_instances(raw, parse_filter("stage: monitoring"),
+                            stages={"vm": "monitoring", "shop": "app"}) == {"vm"}
+    assert select_instances(raw, parse_filter("stage: app"),
+                            stages={"vm": "monitoring", "shop": "app"}) == {"shop"}
 
 
 def test_join_args_from_mapping():

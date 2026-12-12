@@ -57,8 +57,8 @@ def test_top_level_placeholder_keys_and_globals_detected():
 # each must be a known key, or compat would reject a pillar that uses it.
 def test_settings_keys_cover_every_key_the_code_reads():
     read = set()
-    paths = glob.glob(os.path.join(ROOT, "init.sls")) + glob.glob(os.path.join(ROOT, "blocks", "*.py")) \
-        + glob.glob(os.path.join(ROOT, "lib", "*.py"))
+    paths = glob.glob(os.path.join(ROOT, "*.sls")) + glob.glob(os.path.join(ROOT, "edge.py")) \
+        + glob.glob(os.path.join(ROOT, "blocks", "*.py")) + glob.glob(os.path.join(ROOT, "lib", "*.py"))
     assert len(paths) > 20              # the code moved once; don't scan nothing
     for path in paths:
         with open(path) as f:
@@ -103,6 +103,20 @@ def test_bundled_presets_and_pillar_example_use_current_shapes():
     example = _yaml("pillar.example")["appsvc"]
     assert find_problems(_bundled_presets(), None) == []
     assert find_problems(example.get("instances"), example.get("presets"), root=example) == []
+
+
+def test_bundled_presets_have_expected_stages():
+    from appsvc_lib.core import DEFAULT_STAGE, check_stage
+
+    monitoring = {
+        "exporter_mysqld", "exporter_node", "exporter_ping", "exporter_redis",
+        "grafana", "rabbitmq_check", "redis_check",
+        "vlagent", "vlserver", "vmagent", "vmauth", "vmserver",
+    }
+    presets = _bundled_presets()
+    for name, preset in presets.items():
+        stage = check_stage(preset.get("stage"), "presets/{}.yaml: stage".format(name))
+        assert stage == ("monitoring" if name in monitoring else DEFAULT_STAGE), name
 
 
 def test_bundled_preset_units_keep_pre_0_2_names():

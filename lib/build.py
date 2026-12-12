@@ -14,11 +14,13 @@
 #   load_file       (salt_url, missing_ok=False) -> str | None: the contents of a
 #                   salt:// file (defaults.yaml, presets)
 #   log             a logger: debug/warning
+#   stage           optional stage name from a stage entrypoint (`appsvc.<stage>`);
+#                   None for `appsvc` (all stages)
 
 import yaml
 
 from salt://appsvc/compat.py import check_compat
-from salt://appsvc/lib/core.py import INSTALL_DIR_PLACEHOLDER, check_map_key, minion_gate, pillar_gate, resolve_pillar_refs, append_at_path, check_dir_isolation, check_path_claims, check_svc_root_owned, check_install_dir_set, check_layer_keys, check_no_install_dir_used, check_vars, collect_scrape_jobs, expand, flag, join_args, merge_settings, parse_filter, select_instances, selected_blocks, split_dir_perms, user_home, user_owner
+from salt://appsvc/lib/core.py import INSTALL_DIR_PLACEHOLDER, check_map_key, check_stage, minion_gate, pillar_gate, resolve_pillar_refs, append_at_path, check_dir_isolation, check_path_claims, check_svc_root_owned, check_install_dir_set, check_layer_keys, check_no_install_dir_used, check_vars, collect_scrape_jobs, expand, flag, join_args, merge_settings, parse_filter, select_instances, selected_blocks, split_dir_perms, user_home, user_owner
 from salt://appsvc/lib/release.py import check_release_deferred, expand_release_phase, fetch_target, normalize_osarch
 from salt://appsvc/lib/runtimes.py import RUNTIME_PLACEHOLDERS, check_runtime_sharing, runtime_paths
 from salt://appsvc/lib/systemd.py import check_unit_names, systemd_plan
@@ -113,6 +115,9 @@ def build_plan(ctx):
     grains = ctx["grains"]
     load_file = ctx["load_file"]
     log = ctx["log"]
+    entry_stage = ctx.get("stage")
+    if entry_stage is not None:
+        check_stage(entry_stage, "appsvc entrypoint stage")
 
     def cfg(key, default=None):
         return _cfg(appsvc, key, default)
@@ -193,16 +198,19 @@ def build_plan(ctx):
     declared = instances
     gated = {}
     dropped = {}    # {instance: the gate that dropped it}
+    instance_stages = {}
     for instance_name, instance in instances.items():
         instance = instance or {}
         preset = load_preset(instance["preset"]) if instance.get("preset") else {}
         # The instance's own key wins, an explicit null included (turns a preset's
-        # gate off); no settings merge needed for one key.
+        # gate off, or resets `stage` to the default 'app').
         only_on = instance["only_on_minion"] if "only_on_minion" in instance else preset.get("only_on_minion")
         gate = instance["when_pillar"] if "when_pillar" in instance else preset.get("when_pillar")
+        raw_stage = instance["stage"] if "stage" in instance else preset.get("stage")
         try:
             on_this_minion = minion_gate(only_on, grains.get("id"))
             missing = pillar_gate(gate, pillar_lookup) if on_this_minion else None
+            effective_stage = check_stage(raw_stage, "stage") if on_this_minion and missing is None else None
         except ValueError as exc:
             raise ValueError("appsvc:instances:{}: {}".format(instance_name, exc)) from None
         if not on_this_minion:
@@ -211,6 +219,7 @@ def build_plan(ctx):
                       instance_name)
         elif missing is None:
             gated[instance_name] = instance
+            instance_stages[instance_name] = effective_stage
         else:
             dropped[instance_name] = "when_pillar"
             log.debug("appsvc: skipping instance %s: when_pillar %s is missing or empty",
@@ -218,13 +227,20 @@ def build_plan(ctx):
     instances = gated
 
     # Optional `appsvc:filter` (operator-typed, usually on the CLI) scopes this apply
-    # to a subset - e.g. pillar='{appsvc: {filter: "name: vm* *gra*; block: cron"}}'.
-    # name/preset gate the expensive `latest` resolution (pass 1) and dispatch
+    # to a subset - e.g. pillar='{appsvc: {filter: "stage: monitoring; name: vm*; block: cron"}}'.
+    # stage/name/preset gate the expensive `latest` resolution (pass 1) and dispatch
     # (pass 2); `block` limits which blocks dispatch emits for the selected
-    # instances, and a block clause without svc skips the resolution too. Formatting itself runs for every instance so cross-instance scrape
-    # gathering and unit-name checks stay correct.
+    # instances, and a block clause without svc skips the resolution too. Formatting
+    # itself runs for every instance so cross-instance scrape gathering and unit-name
+    # checks stay correct.
     filter_spec = parse_filter(cfg("filter", ""))
-    selected = select_instances(instances, filter_spec)
+    if entry_stage is not None:
+        if "stage" in filter_spec:
+            raise ValueError("appsvc.{} cannot be combined with a 'stage:' clause in appsvc:filter".format(entry_stage))
+        if request is not None:
+            raise ValueError("appsvc:_ci_deploy_docker_v1 cannot be combined with appsvc.{}".format(entry_stage))
+        filter_spec = dict(filter_spec, stage=[entry_stage])
+    selected = select_instances(instances, filter_spec, stages=instance_stages)
     blocks = selected_blocks(filter_spec)
     # A CI deploy request (`_ci_deploy_docker_v1`) selects its one instance and
     # the docker block, and nothing else. Each way it could silently deploy
@@ -243,8 +259,16 @@ def build_plan(ctx):
         selected = {request["instance"]}
         blocks = {"docker"}
     if not selected and instances:
-        log.warning("appsvc:filter %r matched no instances; nothing to apply",
-                    cfg("filter", ""))
+        if entry_stage is not None:
+            if cfg("filter"):
+                log.warning("appsvc.%s with filter %r matched no instances; nothing to apply",
+                            entry_stage, cfg("filter", ""))
+            else:
+                log.debug("appsvc.%s: no instances in stage %r; nothing to apply",
+                          entry_stage, entry_stage)
+        else:
+            log.warning("appsvc:filter %r matched no instances; nothing to apply",
+                        cfg("filter", ""))
 
     # `latest` is looked up only when the svc block runs: no block clause, or
     # one that names svc (ADR 0006). Otherwise the lookup is deferred and
@@ -389,7 +413,7 @@ def build_plan(ctx):
     # RabbitMQ is an independent block (WHITEPAPER §6): merged across every
     # applicable instance, one state per broker endpoint, before every
     # instance and with no requisite in or out.
-    rabbitmq(plan, rabbitmq_endpoints(rabbitmq_plans, selected, blocks))
+    rabbitmq(plan, rabbitmq_endpoints(rabbitmq_plans, selected, blocks, stage=entry_stage))
 
     # Pass 2: gather cross-instance scrape jobs and dispatch the selected instances.
     for instance_name, settings in expanded.items():

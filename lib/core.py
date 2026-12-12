@@ -248,6 +248,11 @@ def check_layer_keys(instances, presets):
                     found.append("  - {}:{}: only_on_minion: {} is never expanded here, the gate is "
                                  "evaluated first: use a literal minion id".format(root, name, placeholder))
                     break
+            if "stage" in conf:
+                try:
+                    check_stage(conf["stage"], "stage")
+                except ValueError as exc:
+                    found.append("  - {}:{}: {}".format(root, name, exc))
     if found:
         raise ValueError("appsvc: invalid settings in pillar layers:\n" + "\n".join(found))
 
@@ -319,12 +324,14 @@ def append_at_path(container, path, items, sep=":", unique_key=None):
 
 # ── filter ────────────────────────────────────────────────────────────────────
 # Operator-typed `appsvc:filter` selector to scope `state.apply` to a subset of
-# instances (name/preset) and, within them, to a subset of blocks (block).
+# instances (stage/name/preset) and, within them, to a subset of blocks (block).
 # Parsing/matching only - the loop in lib/build.py still merges ALL instances first
 # (so scrape aggregation and unit-name checks stay correct), then dispatches
 # just the selected instances and blocks.
 
-FILTER_KEYS = ("name", "preset", "block")
+STAGES = ("bootstrap", "infra", "monitoring", "app")
+DEFAULT_STAGE = "app"
+FILTER_KEYS = ("stage", "name", "preset", "block")
 
 # Block names for `block:` - the pillar keys an operator edits, in dispatch
 # order. `user` covers user + ssh; `svc` is the fetch; `shell_env` the env_sh.
@@ -333,14 +340,32 @@ BLOCKS = ("rabbitmq", "user", "install_dir", "dirs", "pyenv", "nvm", "tools", "s
           "logrotate")
 
 
-def parse_filter(spec):
-    """Parse a `appsvc:filter` selector string into {key: [globs]}.
+def check_stage(value, where="stage"):
+    """Validate an instance or preset `stage` setting. None means the default
+    ('app'); otherwise must be one of STAGES (literal, no placeholders)."""
+    if value is None:
+        return DEFAULT_STAGE
+    if isinstance(value, str):
+        if PILLAR_REF.search(value):
+            raise ValueError("{}: use a literal stage name without {{pillar:...}} references".format(where))
+        placeholder = first_placeholder(value)
+        if placeholder:
+            raise ValueError("{}: {} is never expanded here - use a literal stage name ({})".format(
+                where, placeholder, ", ".join(STAGES)))
+        if value in STAGES:
+            return value
+    raise ValueError("{}: unknown stage {!r} (allowed: {})".format(where, value, ", ".join(STAGES)))
 
-    Format: "name: vm* *gra*; preset: exporter*; block: cron nginx" -
+
+def parse_filter(spec):
+    """Parse a `appsvc:filter` selector string into {key: [values]}.
+
+    Format: "stage: monitoring; name: vm* *gra*; preset: exporter*; block: cron nginx" -
     semicolon-separated clauses, each "<key>: <value> <value> ...". name/preset
-    take globs; block takes exact names from BLOCKS. An unknown key or block, or
-    a clause with no values, raises (a typo fails loud instead of silently
-    selecting nothing). Returns {} for an empty/whitespace spec (no filter)."""
+    take globs; stage and block take exact names from STAGES / BLOCKS. An unknown
+    key, stage or block, or a clause with no values, raises (a typo fails loud
+    instead of silently selecting nothing). Returns {} for an empty/whitespace
+    spec (no filter)."""
     result = {}
     for clause in (spec or "").split(";"):
         clause = clause.strip()
@@ -358,6 +383,11 @@ def parse_filter(spec):
         patterns = globs.split()
         if not patterns:
             raise ValueError("appsvc:filter key {!r} has no globs".format(key))
+        if key == "stage":
+            unknown = [p for p in patterns if p not in STAGES]
+            if unknown:
+                raise ValueError("appsvc:filter stage {} unknown; expected some of {}".format(
+                    ", ".join(unknown), ", ".join(STAGES)))
         if key == "block":
             unknown = [p for p in patterns if p not in BLOCKS]
             if unknown:
@@ -373,19 +403,32 @@ def selected_blocks(filter_spec):
     return set(blocks) if blocks else None
 
 
-def select_instances(merged_instances, filter_spec):
+def select_instances(merged_instances, filter_spec, stages=None):
     """Return the set of instance names to dispatch for a parsed `filter_spec`.
 
-    No name/preset globs (no filter, or `block` only) -> every instance.
-    Otherwise union semantics: an instance is selected if its name matches any
-    `name` glob OR its preset matches any `preset` glob. A preset-less instance
-    can only be matched by name. `block` never narrows the instance set."""
+    Boolean rule: `stage AND (name OR preset)`. Each omitted axis matches all.
+    Multiple values within `stage:` are OR; `name` and `preset` take globs and
+    union with each other (a preset-less instance can only be matched by name).
+    `block` never narrows the instance set. When `stages` ({instance: stage}) is
+    omitted, each entry's own `stage` (default 'app') is read."""
+    stage_set = set((filter_spec or {}).get("stage", []))
     name_globs = (filter_spec or {}).get("name", [])
     preset_globs = (filter_spec or {}).get("preset", [])
-    if not name_globs and not preset_globs:
+    if not stage_set and not name_globs and not preset_globs:
         return set(merged_instances)
     selected = set()
     for name, settings in merged_instances.items():
+        if stage_set:
+            if stages is not None:
+                stage = stages[name]
+            else:
+                stage = settings.get("stage")
+                stage = DEFAULT_STAGE if stage is None else stage
+            if stage not in stage_set:
+                continue
+        if not name_globs and not preset_globs:
+            selected.add(name)
+            continue
         if any(fnmatch.fnmatch(name, g) for g in name_globs):
             selected.add(name)
             continue

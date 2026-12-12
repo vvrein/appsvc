@@ -39,7 +39,7 @@ class Log:
         self.messages.append(("warning", message % args))
 
 
-def _build(appsvc, pillar=None, log=None):
+def _build(appsvc, pillar=None, log=None, stage=None):
     pillar = dict(pillar or {}, appsvc=appsvc)
 
     def pillar_lookup(path, missing):
@@ -50,8 +50,11 @@ def _build(appsvc, pillar=None, log=None):
             pointer = pointer[part]
         return pointer
 
-    return build_plan({"appsvc": appsvc, "pillar_lookup": pillar_lookup, "grains": GRAINS,
-                       "load_file": load_file, "log": log or Log()})
+    ctx = {"appsvc": appsvc, "pillar_lookup": pillar_lookup, "grains": GRAINS,
+           "load_file": load_file, "log": log or Log()}
+    if stage is not None:
+        ctx["stage"] = stage
+    return build_plan(ctx)
 
 
 def test_builds_the_ordered_state_list_of_every_instance():
@@ -769,3 +772,112 @@ def test_user_group_null_falls_back_to_user_name_everywhere():
     assert by_id["appsvc_a_dir_d"]["kwargs"]["group"] == "app"
     assert by_id["appsvc_a_config_c"]["kwargs"]["group"] == "app"
     assert by_id["appsvc_a_config_c"]["kwargs"]["contents"] == "grp=app"
+
+
+# ── stages ────────────────────────────────────────────────────────────────────
+
+def _instance_ids(states, name):
+    prefix = "appsvc_{}_".format(name)
+    return [s["id"] for s in states if s["id"].startswith(prefix)]
+
+
+def test_stages_plain_apply_runs_all_and_stage_entrypoint_scopes():
+    instances = {
+        "boot": dict(PLAIN, stage="bootstrap", cron={"gc": JOB}),
+        "db": dict(PLAIN, stage="infra", cron={"gc": JOB}),
+        "vm": VMAGENT,          # inherits stage: monitoring from preset
+        "shop": SHOP,           # omitted -> app
+    }
+    all_states = _build({"instances": instances})
+    for name in ("boot", "db", "vm", "shop"):
+        assert _instance_ids(all_states, name), name
+
+    for stage, expected in (("bootstrap", "boot"), ("infra", "db"), ("monitoring", "vm"), ("app", "shop")):
+        states = _build({"instances": instances}, stage=stage)
+        present = {name for name in instances if _instance_ids(states, name)}
+        assert present == {expected}
+        # equivalent via appsvc:filter
+        filtered = _build({"instances": instances, "filter": "stage: " + stage})
+        present_f = {name for name in instances if _instance_ids(filtered, name)}
+        assert present_f == {expected}
+
+
+def test_stage_layering_preset_override_and_null_reset():
+    # vmagent preset sets stage: monitoring; instance null resets to app;
+    # pillar preset override changes the default for every vmagent instance.
+    instances = {
+        "vm_default": VMAGENT,
+        "vm_app": dict(VMAGENT, stage=None),
+        "vm_infra": dict(VMAGENT, stage="infra"),
+    }
+    assert {n for n in instances if _instance_ids(_build({"instances": instances}, stage="monitoring"), n)} == {"vm_default"}
+    assert {n for n in instances if _instance_ids(_build({"instances": instances}, stage="app"), n)} == {"vm_app"}
+    assert {n for n in instances if _instance_ids(_build({"instances": instances}, stage="infra"), n)} == {"vm_infra"}
+
+    # appsvc:presets:vmagent overrides the bundled preset's stage
+    states = _build({"instances": {"vm": VMAGENT}, "presets": {"vmagent": {"stage": "infra"}}}, stage="infra")
+    assert _instance_ids(states, "vm")
+    assert _build({"instances": {"vm": VMAGENT}, "presets": {"vmagent": {"stage": "infra"}}}, stage="monitoring") == []
+
+
+def test_stage_preserves_cross_stage_scrape_collection_and_collision_checks():
+    app_with_scrape = dict(SHOP, scrape={"vmagent": "vm", "config": [{"job_name": "shop_metrics"}]})
+    states = _build({"instances": {"vm": VMAGENT, "shop": app_with_scrape}}, stage="monitoring")
+    assert _instance_ids(states, "vm") and not _instance_ids(states, "shop")
+    prom = [s for s in states if s["id"] == "appsvc_vm_config_promscrape.yml"][0]["kwargs"]["contents"]
+    assert "shop_metrics" in prom
+
+    # Host-wide path clash across stages still fails when applying only one stage.
+    with pytest.raises(ValueError, match="host paths declared more than once"):
+        _build({"instances": {
+            "a": {"install_dir": None, "stage": "app", "dirs": {"d": "/opt/shared"}},
+            "b": {"install_dir": None, "stage": "bootstrap", "dirs": {"d": "/opt/shared"}},
+        }}, stage="app")
+
+
+def test_stage_entrypoint_filter_combinations_and_logging():
+    instances = {
+        "vm1": VMAGENT,
+        "vm2": dict(VMAGENT, install_dir="/opt/services/vmagent/vm2"),
+        "shop": SHOP,
+    }
+    # stage entrypoint AND name AND block
+    states = _build({"instances": instances, "filter": "name: vm1; block: config"}, stage="monitoring")
+    assert [s["id"] for s in states] == ["appsvc_vm1_config_promscrape.yml"]
+
+    # stage entrypoint + stage: clause in filter -> fail loud
+    with pytest.raises(ValueError, match="appsvc.app cannot be combined with a 'stage:' clause"):
+        _build({"instances": instances, "filter": "stage: monitoring"}, stage="app")
+
+    # stage entrypoint + CI deploy -> fail loud
+    with pytest.raises(ValueError, match="appsvc:_ci_deploy_docker_v1 cannot be combined with appsvc.app"):
+        _build({"instances": {"shop": DOCK},
+                "_ci_deploy_docker_v1": {"instance": "shop", "container": "app", "image": "img:1"}},
+               stage="app")
+
+    # empty stage logs debug (no warning) when no filter, warning when filter was given
+    log_quiet = Log()
+    assert _build({"instances": {"shop": SHOP}}, log=log_quiet, stage="bootstrap") == []
+    assert [lvl for lvl, _ in log_quiet.messages] == ["debug"]
+    log_warn = Log()
+    assert _build({"instances": {"shop": SHOP}, "filter": "name: nope"}, log=log_warn, stage="app") == []
+    assert [lvl for lvl, _ in log_warn.messages] == ["warning"]
+
+
+def test_stage_entrypoint_qualifies_rabbitmq_endpoint_state_id():
+    ep = {"api_url": "http://mq.internal:15672", "api_user": "admin", "api_password": "secret"}
+    instances = {
+        "boot": {"install_dir": None, "stage": "bootstrap",
+                 "rabbitmq": {"defaults": ep, "vhosts": {"/boot": {}}}},
+        "shop": {"install_dir": None, "stage": "app",
+                 "rabbitmq": {"defaults": ep, "vhosts": {"/shop": {}}}},
+    }
+    all_ids = [s["id"] for s in _build({"instances": instances}) if s["id"].startswith("appsvc_rabbitmq_")]
+    assert all_ids == ["appsvc_rabbitmq_mq.internal_15672"]
+
+    boot_ids = [s["id"] for s in _build({"instances": instances}, stage="bootstrap")
+                if s["id"].startswith("appsvc_rabbitmq_")]
+    app_ids = [s["id"] for s in _build({"instances": instances}, stage="app")
+               if s["id"].startswith("appsvc_rabbitmq_")]
+    assert boot_ids == ["appsvc_rabbitmq_bootstrap_mq.internal_15672"]
+    assert app_ids == ["appsvc_rabbitmq_app_mq.internal_15672"]

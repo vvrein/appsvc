@@ -41,7 +41,7 @@ def _keys_under(section, keys):
 # Every top-level settings key a layer may carry. Since 0.2 any other key is
 # the old "top-level key as a placeholder" shape (now `vars`). Kept in sync
 # with the code by tests/test_compat.py.
-SETTINGS_KEYS = ("preset", "type", "name", "install_dir", "cache_dir", "resolve_cache_ttl",
+SETTINGS_KEYS = ("preset", "type", "name", "stage", "install_dir", "cache_dir", "resolve_cache_ttl",
                  "vars", "when_pillar", "only_on_minion", "user", "ssh", "dirs", "pyenv", "nvm", "tools", "shell_env", "sources",
                  "config", "svc", "venv", "php_fpm", "commands", "systemd", "docker", "cron", "nginx",
                  "logrotate", "rabbitmq", "scrape", "scrape_collect")

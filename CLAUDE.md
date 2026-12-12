@@ -20,8 +20,8 @@ Don't read every document up front. Open the one the task needs.
 ## Rules
 
 - `lib/` and `blocks/` never import Salt. Blocks take `plan` first, add states
-  with `plan.add(...)`, return `(module, id)` refs. Only `init.sls` touches
-  Salt (ADR 0001).
+  with `plan.add(...)`, return `(module, id)` refs. Only `edge.py` and the thin
+  `*.sls` entrypoints touch Salt (ADR 0001, ADR 0031).
 - A helper used by one block lives in that block, not in `lib/` (ADR 0022).
 - `from salt://appsvc/... import` lines stay on one line (pyobjects parses them
   with a regex).
@@ -33,7 +33,7 @@ Don't read every document up front. Open the one the task needs.
   from `requirements.txt` before each recipe (`just venv` alone does only
   that). The venv is git-ignored; a new dependency goes into `requirements.txt`.
 - Tests: `just` (or `just test [pytest args]`).
-- Real Salt before `master`: a change to `init.sls`, or to what blocks hand it
+- Real Salt before `master`: a change to `edge.py` / `*.sls`, or to what blocks hand it
   (a new requisite kind, a new kind of kwarg value), does not reach `master`
   until it has rendered through real Salt: the test suite with
   `APPSVC_SALT_IMAGE=<docker image with salt-call>` (so `tests/test_emit.py`

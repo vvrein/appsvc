@@ -30,15 +30,16 @@ blocks, their inputs, and their change triggers.
 ## 3. Core decision: logic is plain Python, Salt is a thin edge
 
 ```
-init.sls (#!pyobjects, the only Salt-aware code)
-  IN:   ctx = {appsvc pillar subtree, pillar_lookup, grains, load_file, log}
+init.sls / <stage>.sls -> edge.py (#!pyobjects, the only Salt-aware code)
+  IN:   ctx = {appsvc pillar subtree, pillar_lookup, grains, load_file, log, stage}
   RUN:  states = build_plan(ctx)        # pure Python (lib/build.py)
   OUT:  emit(states)                    # StateFactory(module).function(id, **kwargs)
 ```
 
 **`lib/` and `blocks/` never import Salt.** The blocks do not call pyobjects
 factories: they add entries to a `Plan` (`lib/plan.py`) and return refs. Only
-`init.sls` (the emitter, plus `get_salt_file` on salt.fileclient) knows
+`edge.py` (called by `init.sls` and the thin stage entrypoints `bootstrap.sls`,
+`infra.sls`, `monitoring.sls`, `app.sls`) knows
 Salt, so everything else is importable and pytest-able as plain Python, and the
 whole render (`build_plan`) can be run in a test with a fake ctx.
 
@@ -52,8 +53,9 @@ blocks share, what `build`/`dispatch` need, and `core` ([ADR 0022](docs/decision
   - `grains`: `{"id", "osarch", "kernel", "cpuarch"}`;
   - `load_file(salt_url, missing_ok=False)`: the contents of a `salt://` file
     (`defaults.yaml`, presets), `get_salt_file`;
-  - `log`: a logger (`debug` for `only_on_minion`/`when_pillar` skips, `warning` for a filter
-    that matches nothing).
+  - `log`: a logger (`debug` for `only_on_minion`/`when_pillar`/empty-stage skips, `warning` for a filter
+    that matches nothing);
+  - `stage`: optional stage name when called from a stage entrypoint (`appsvc.<stage>`), or `None` for `appsvc` (all stages).
 - **Plan entry**: `{"state": "file.managed", "id": "...", "kwargs": {...}}`,
   appended in emission order (which becomes Salt's `order:`), `(module, id)`
   unique (`Plan.add` raises on a duplicate and returns the ref).
@@ -392,6 +394,7 @@ for the area you are changing; open items live in [GitHub issues](https://github
 - [0028](docs/decisions/0028-acme-issued-by-appsvc-acme.md): ACME certificates via the `appsvc_acme` helper and the account's `acme_local.sh`; renewals reload nginx; certs issued elsewhere are installed to appsvc's paths.
 - [0029](docs/decisions/0029-only-on-minion-gate.md): `only_on_minion` is an instance gate, evaluated first, not a per-block placement key.
 - [0030](docs/decisions/0030-rabbitmq-block.md): RabbitMQ resources are an independent block: merged across instances, one helper call per endpoint, no requisites.
+- [0031](docs/decisions/0031-stages-and-stage-entrypoints.md): Fixed `stage` classification (`bootstrap`, `infra`, `monitoring`, `app`) with `stage:` filter and `appsvc.<stage>` entrypoints; plain `state.apply appsvc` applies all stages.
 
 ## 11. Where to look for what
 

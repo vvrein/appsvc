@@ -21,13 +21,17 @@ appsvc:
 
   # filter: ""                  # optional, default: every instance. Usually given on
   #                             # the CLI to scope one apply:
-  #                             #   pillar='{appsvc: {filter: "name: vm* *gra*; block: cron"}}'
-  #                             # `name: <globs>` / `preset: <globs>` select instances
-  #                             # (union); `block: <names>` applies only those blocks:
-  #                             # user install_dir dirs pyenv nvm tools shell_env
-  #                             # sources config svc venv php_fpm commands systemd docker
-  #                             # cron nginx logrotate rabbitmq. Unselected instances are still
-  #                             # merged (scrape collection, unit-name checks) but not applied.
+  #                             #   pillar='{appsvc: {filter: "stage: monitoring; name: vm*; block: cron"}}'
+  #                             # Boolean rule: stage AND (name OR preset) AND block.
+  #                             # `stage: <names>` takes exact names (bootstrap, infra,
+  #                             # monitoring, app); `name: <globs>` / `preset: <globs>`
+  #                             # select instances (union); `block: <names>` applies only
+  #                             # those blocks: user install_dir dirs pyenv nvm tools
+  #                             # shell_env sources config svc venv php_fpm commands
+  #                             # systemd docker cron nginx logrotate rabbitmq. Unselected
+  #                             # instances are still merged (scrape collection, unit-name
+  #                             # checks) but not applied. For a single stage on the CLI,
+  #                             # prefer `state.apply appsvc.<stage>`.
 
   # ci_deploy_docker_full: false  # optional, default false. true: a normal apply that also
   #                             # deploys every `ci_deploy_only: true` container in scope
@@ -74,6 +78,12 @@ appsvc:
       # ── identity ──────────────────────────────────────────────────────────────
       # preset: vmagent         # optional, default none (everything from here). A
       #                         # bundled presets/<preset>.yaml
+      # stage: app              # optional, default app (monitoring presets set monitoring).
+      #                         # One of: bootstrap, infra, monitoring, app. Literal only
+      #                         # (no {pillar:...}, no {placeholders}); null resets a
+      #                         # preset's stage back to app. Plain `state.apply appsvc`
+      #                         # applies all stages; `state.apply appsvc.<stage>` or
+      #                         # `filter: "stage: ..."` scopes to specific stages
       # type: my_service        # optional, default: the preset name, else {name}
       install_dir: "/opt/services/{type}/{name}"   # required unless the preset sets
       #                         # it. A path, or {name, user, group, mode} (owner

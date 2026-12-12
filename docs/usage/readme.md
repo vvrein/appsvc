@@ -44,8 +44,12 @@ How appsvc does things that plain Salt states don't:
 ## Applying
 
 ```bash
-salt '<minion>' state.apply appsvc test=True     # what would change
-salt '<minion>' state.apply appsvc
+salt '<minion>' state.apply appsvc test=True     # what would change (all stages)
+salt '<minion>' state.apply appsvc               # every stage on this minion
+salt '<minion>' state.apply appsvc.app           # only `app` stage (default stage)
+salt '<minion>' state.apply appsvc.monitoring    # only `monitoring` stage
+salt '<minion>' state.apply appsvc.infra         # only `infra` stage
+salt '<minion>' state.apply appsvc.bootstrap     # only `bootstrap` stage
 ```
 
 Pillar lives under `appsvc:`; each `appsvc:instances:<name>` is one instance
@@ -57,6 +61,7 @@ Which instances, blocks and entries an apply touches.
 
 | Key | Where | Decides | Typical use |
 |---|---|---|---|
+| `stage` | instance or preset | which stage entrypoint / `stage:` filter selects the instance | separate `bootstrap`, `infra`, `monitoring`, `app` applies |
 | `filter` | `appsvc:filter`, usually on the CLI | which instances and blocks this apply runs | deploy one app, or only its cron |
 | `when_pillar` | instance or preset | whether the instance exists on this minion | an instance that needs another formula's pillar |
 | `only_on_minion` | instance or preset | which minion the instance belongs to | one project split over a web and a db host |
@@ -65,16 +70,44 @@ Which instances, blocks and entries an apply touches.
 | `ci_deploy_docker_full` | `appsvc:`, on the CLI | a normal apply that also deploys `ci_deploy_only` containers | back to the pillar baseline after CI deploys |
 | `_ci_deploy_docker_v1` | `appsvc:`, written by CI | deploy one container with CI's image, nothing else | a CI deploy job |
 
+### `stage` and `appsvc.<stage>`
+
+`stage: <name>`, on an instance or its preset, classifies the instance into one
+of four fixed stages: `bootstrap`, `infra`, `monitoring`, `app` (default `app`).
+Bundled monitoring presets (`vm*`, `vl*`, `vmauth`, `grafana`, `exporter_*`,
+`redis_check`, `rabbitmq_check`) ship with `stage: monitoring`; an instance (or
+`appsvc:presets:<name>`) overrides it, and `stage: null` resets it to `app`.
+Must be literal (no `{pillar:...}`, no `{placeholders}`).
+
+- Plain `state.apply appsvc` applies **every** stage (full host convergence /
+  highstate).
+- `state.apply appsvc.app`, `appsvc.monitoring`, `appsvc.infra`, and
+  `appsvc.bootstrap` apply only that stage. They can be combined in one Salt
+  run (`state.apply appsvc.bootstrap,appsvc.app` or in `top.sls`) and narrowed
+  further with `appsvc:filter` (`name:`, `preset:`, `block:`). Combining
+  `appsvc.<stage>` with a `stage:` clause in `appsvc:filter` or with
+  `_ci_deploy_docker_v1` fails the render.
+- Unselected stages still run through Pass 1 (merge, expand, host-wide
+  collision checks and `scrape_collect`), so applying `appsvc.monitoring` still
+  gathers `scrape` jobs from `app` instances.
+
+Why: [ADR 0031](../decisions/0031-stages-and-stage-entrypoints.md).
+
 ### `filter`
 
 ```bash
+salt '<minion>' state.apply appsvc pillar='{appsvc: {filter: "stage: monitoring; name: vm* *gra*"}}'
 salt '<minion>' state.apply appsvc pillar='{appsvc: {filter: "name: vm* *gra*; preset: exporter*"}}'
 salt '<minion>' state.apply appsvc pillar='{appsvc: {filter: "name: mt-argon; block: cron"}}'
 salt '<minion>' state.apply appsvc pillar='{appsvc: {filter: "block: cron nginx"}}'
 ```
 
-Semicolon-separated clauses:
+Semicolon-separated clauses, combined as `stage AND (name OR preset) AND block`
+(each omitted axis matches all):
 
+- `stage: <names>` narrows to those exact stages (`bootstrap`, `infra`,
+  `monitoring`, `app`; union within the clause, no globs). Anything else fails
+  the render.
 - `name: <globs>` and `preset: <globs>` select instances; a union: an
   instance matching any clause is in.
 - `block: <names>` runs only those blocks for the selected instances. Names
