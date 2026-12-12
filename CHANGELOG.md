@@ -52,6 +52,20 @@ recognises the old shape itself, which says more than a version number could.
   `head`) no longer fails the fetch and every state after it. `force_reset`
   stays unset: local changes in the checkout are still never discarded.
 
+### New: `stage` and `appsvc.<stage>` entrypoints
+
+Additive: `stage: bootstrap | infra | monitoring | app` (default `app`) on an
+instance or preset, a `stage:` clause in `appsvc:filter`, and the SLS files
+`appsvc.bootstrap`, `appsvc.infra`, `appsvc.monitoring` and `appsvc.app`, each
+applying one stage. Plain `state.apply appsvc` still applies every stage. The
+bundled monitoring presets (`vm*`, `vl*`, `vmauth`, `grafana`, `exporter_*`,
+`redis_check`, `rabbitmq_check`) now set `stage: monitoring`, which matters
+only to a stage entrypoint or a `stage:` filter. Under a stage entrypoint the
+rabbitmq endpoint state ID carries the stage
+(`appsvc_rabbitmq_<stage>_<host>_<port>`); see
+[`stage`](docs/usage/readme.md#stage-and-appsvcstage) and
+[0031](docs/decisions/0031-stages-and-stage-entrypoints.md).
+
 ### Changed: stricter render checks from review #1
 
 Nothing to change in a pillar that renders today unless it does one of the

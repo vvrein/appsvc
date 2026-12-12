@@ -46,7 +46,7 @@ whole render (`build_plan`) can be run in a test with a fake ctx.
 A helper used by exactly one block lives in that block; `lib/` keeps what several
 blocks share, what `build`/`dispatch` need, and `core` ([ADR 0022](docs/decisions/0022-single-block-helpers-live-in-the-block.md)).
 
-- **ctx** (built by `init.sls`; `lib/build.py` documents it):
+- **ctx** (built by `edge.py`; `lib/build.py` documents it):
   - `appsvc`: the `appsvc` pillar subtree (`{}` when absent);
   - `pillar_lookup(path, missing)`: the value at a `:`-separated path of the
     whole pillar, or `missing` as given (for `when_pillar` and `pillar:` refs);
@@ -116,7 +116,7 @@ area. `tests/conftest.py` serves the same files to pytest as the packages
 injection (generic name → cross-formula collision risk). (Recorded when the per-file imports replaced the injection, 2026-06-09.)
 
 `DEFAULTS` and presets load via `get_salt_file("salt://appsvc/...")` — a helper
-in `init.sls` using `salt.fileclient` directly. This works under
+in `edge.py` using `salt.fileclient` directly. This works under
 salt-ssh; `__salt__["cp.get_file_str"]` does **not** (different fileclient
 plumbing in the salt-ssh render context).
 
@@ -132,7 +132,7 @@ appsvc:
       install_dir / user / ssh / svc / config / systemd / nginx: {...}
 ```
 
-`lib/build.py` (called from `init.sls`) runs **two passes** over `appsvc:instances`. Pass 1 merges and
+`lib/build.py` (called from `edge.py`) runs **two passes** over `appsvc:instances`. Pass 1 merges and
 formats *every* instance; pass 2 gathers cross-instance scrape jobs and
 dispatches the `selected` subset. The split exists because step 5's gather needs
 every producer already formatted — including producers excluded from this apply.
@@ -335,7 +335,7 @@ The Redis checker tests also require redis-py.
 
 **Golden snapshots** (`tests/test_golden.py`, `tests/golden/*.json`) record
 every planned state: id, kwargs, kwarg order, requisites and plan order. They
-stop at the plan; `init.sls:emit` is not in them.
+stop at the plan; `edge.py:emit` is not in them.
 
 **The emitter** is checked by `tests/test_emit.py`: it runs
 `state.show_low_sls appsvc` in a Salt container (no network) and requires
@@ -343,7 +343,7 @@ every low chunk to match the plan `build_plan` makes from the same pillar:
 order, ids, functions, kwargs, and `(module, id)` requisites converted to
 `{module: id}`. It needs docker and an image with `salt-call`
 (`APPSVC_SALT_IMAGE=<image>`) and is
-skipped without one. Run it when changing `init.sls`.
+skipped without one. Run it when changing `edge.py` or a `*.sls` entrypoint.
 
 - **A refactor must leave them untouched.** A diff is a bug.
 - **A deliberate behaviour change regenerates them in the same commit**
