@@ -31,7 +31,7 @@ def normalize_dirs(dirs, user_name, user_group):
         if not isinstance(name, str) or not name.startswith("/"):
             raise ValueError("dirs:{}: `name` must be an absolute path after expansion "
                              "(use {{home}}, not ~), got {!r}".format(key, name))
-        mode = check_mode("dirs:{}: `mode`".format(key), item.get("mode", "755"), example="750")
+        mode = check_mode("dirs:{}: `mode`".format(key), item.get("mode", "755"), example="750", allow_special=True)
         kwargs = {
             "name": name,
             "user": item.get("user", user_name),

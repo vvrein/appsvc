@@ -440,12 +440,16 @@ def user_home(user):
 INSTALL_DIR_KEYS = ("name", "user", "group", "mode")
 HOME_KEYS = ("name", "user", "group", "mode")
 _MODE_RE = re.compile(r"0?[0-7]{3}")
+_DIR_MODE_RE = re.compile(r"[0-7]?[0-7]{3}")
 
 
-def check_mode(where, mode, example="750"):
+def check_mode(where, mode, example="750", allow_special=False):
     """Validate an octal mode string like '750' or '0644' (rejects unquoted
-    YAML ints such as 0750 -> 488 and non-octal strings)."""
-    if not isinstance(mode, str) or not _MODE_RE.fullmatch(mode):
+    YAML ints such as 0750 -> 488 and non-octal strings). When `allow_special`
+    is true (directories), the leading digit may carry setuid/setgid/sticky
+    bits (e.g. '2750', '1777')."""
+    pattern = _DIR_MODE_RE if allow_special else _MODE_RE
+    if not isinstance(mode, str) or not pattern.fullmatch(mode):
         raise ValueError("{} must be a quoted octal string like \"{}\", got {!r} "
                          "(unquoted 0{} is the int {} in YAML)".format(
                              where, example, mode, example.lstrip("0") or "0", int(example, 8)))
@@ -467,7 +471,7 @@ def _dir_spec(value, what, allowed, name_required=True):
         raise ValueError("{}: a mapping needs `name` (the path)".format(what))
     mode = value.get("mode")
     if mode is not None:
-        check_mode(what + ".mode", mode)
+        check_mode(what + ".mode", mode, allow_special=True)
     perms = {key: value[key] for key in allowed if key != "name" and value.get(key) is not None}
     return value.get("name"), perms
 

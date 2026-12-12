@@ -102,6 +102,29 @@ def test_every_mode_key_requires_quoted_octal(case, bad_mode):
         _build({"instances": {"x": dict(PLAIN, **case(bad_mode))}})
 
 
+@pytest.mark.parametrize("mode", ["2750", "1777", "3770", "0750"])
+def test_dir_modes_allow_four_digit_special_bits(mode):
+    _build({"instances": {"x": dict(
+        PLAIN,
+        install_dir={"name": "/opt/x", "mode": mode},
+        user={"manage": True, "name": "app", "home": {"name": "/home/app", "mode": mode}},
+        dirs={"d": {"name": "/opt/d", "mode": mode}},
+    )}})
+
+
+@pytest.mark.parametrize("case", [
+    lambda: {"config": {"c": {"name": "/etc/c", "contents": "x", "mode": "4755"}}},
+    lambda: {"install_dir": {"name": "/opt/x", "user": "root", "group": "root"},
+             "svc": {"source": "salt://x/y.py", "mode": "4755"}},
+    lambda: {"tools": {"t": {"source": "https://x/t", "mode": "4755"}}},
+    lambda: {"php_fpm": {"pools": {"p": {"version": "8.3", "listen_mode": "2660"}}}},
+    lambda: {"logrotate": {"mode": "2640"}},
+])
+def test_file_and_socket_modes_reject_special_bits(case):
+    with pytest.raises(ValueError, match="quoted octal"):
+        _build({"instances": {"x": dict(PLAIN, **case())}})
+
+
 def test_runtimes_unknown_key_and_profile_error_formatting():
     with pytest.raises(ValueError, match=r"instance x: nvm: unknown key\(s\) bogus"):
         _build({"instances": {"x": dict(PLAIN, nvm={"bogus": 1})}})

@@ -546,12 +546,12 @@ def test_split_dir_perms_strings_unchanged():
 
 
 def test_split_dir_perms_dicts():
-    settings = _site(home=dict(LOCK, name="/var/www/helium"),
+    settings = _site(home=dict(LOCK, name="/var/www/helium", mode="2750"),
                      install_dir={"name": "/var/www/helium/app", "user": "root", "mode": "0755"})
     assert settings["install_dir"] == "/var/www/helium/app"
     assert settings["user"]["home"] == "/var/www/helium"
     assert dir_perms(settings) == {
-        "home": {"name": "/var/www/helium", "user": "helium", "group": "www-data", "mode": "750"},
+        "home": {"name": "/var/www/helium", "user": "helium", "group": "www-data", "mode": "2750"},
         "install_dir": {"name": "/var/www/helium/app", "user": "root", "group": "helium", "mode": "0755"},
     }
 
@@ -576,6 +576,8 @@ def test_install_dir_is_home_shares_home_perms():
     ({"group": "www-data"}, "needs `name`"),
     ({"name": "/x", "mode": 750}, "quoted octal"),
     ({"name": "/x", "mode": "rwx"}, "quoted octal"),
+    ({"name": "/x", "mode": "8750"}, "quoted octal"),
+    ({"name": "/x", "mode": "27500"}, "quoted octal"),
     ({"name": "/x", "recurse": True}, "unknown key"),
     (["/x"], "path string or a mapping"),
 ])
@@ -595,10 +597,13 @@ def test_check_dir_isolation():
     a = _site("a", home=dict(LOCK, name="/var/www/a"))
     b = _site("b", home=dict(LOCK, name="/var/www/b"))
     check_dir_isolation({"a": a, "b": b})
-    # b in www-data could read a's home
+    # b in www-data could read a's home (including setgid 4-digit dir modes)
     b_in = _site("b", home=dict(LOCK, name="/var/www/b"), groups=["www-data"])
     with pytest.raises(ValueError, match="b: user b is in group www-data, which guards a home"):
         check_dir_isolation({"a": a, "b": b_in})
+    a_sgid = _site("a", home=dict(LOCK, name="/var/www/a", mode="2750"))
+    with pytest.raises(ValueError, match="b: user b is in group www-data, which guards a home"):
+        check_dir_isolation({"a": a_sgid, "b": b_in})
     # an unmanaged user's groups are not seen; o+x is not a lock
     check_dir_isolation({"a": _site("a", home={"group": "www-data", "mode": "755"}), "b": b_in})
     # the lock owner in its own guard group is fine (nobody else to protect)

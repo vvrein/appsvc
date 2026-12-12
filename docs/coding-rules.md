@@ -33,9 +33,11 @@ For Salt/pyobjects traps that pytest cannot see, also read
   - A shared owner helper (`user_owner`) for resolving `(user_name,
     user_group)`: YAML `user.group: null` must fall back to `user_name`, never
     leak `None` into Salt states or `{user_group}`.
-  - A shared octal mode validator (`0?[0-7]{3}`) on **every** `mode` /
-    `listen_mode` / `target_mode` key. Unquoted YAML `0600` is the integer
-    `384`, and an unchecked string can inject lines into INI configs.
+  - A shared octal mode validator (`check_mode`: `0?[0-7]{3}` for files and
+    sockets, `[0-7]?[0-7]{3}` with `allow_special=True` for directories such as
+    `install_dir`, `user.home`, and `dirs`) on **every** `mode` / `listen_mode`
+    / `target_mode` key. Unquoted YAML `0600` is the integer `384`, and an
+    unchecked string can inject lines into INI configs.
   - `check_map_key()` for any key that becomes part of a state ID or file
     path.
 - **Handle `null` and wrong container types explicitly.** In YAML, `key:` is
