@@ -1,4 +1,4 @@
-"""init.sls:emit through real Salt: `state.show_low_sls appsvc` in a Salt
+"""edge.py:emit through real Salt: `state.show_low_sls appsvc` in a Salt
 container must give, chunk for chunk, the plan build_plan makes from the same
 pillar - same order, ids, functions and kwargs, with every (module, id)
 requisite turned into Salt's {module: id}. The golden snapshots stop at the
@@ -25,7 +25,7 @@ IMAGE = os.environ.get("APPSVC_SALT_IMAGE")
 
 pytestmark = pytest.mark.skipif(
     not IMAGE or not shutil.which("docker"),
-    reason="set APPSVC_SALT_IMAGE to a docker image with salt-call to render init.sls")
+    reason="set APPSVC_SALT_IMAGE to a docker image with salt-call to render the Salt edge")
 
 # One instance touching the emitter's cases: file/cmd factories, cmd.script,
 # onlyif lists, requisite lists incl. systemd's onchanges_any, multi-line

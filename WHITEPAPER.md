@@ -2,7 +2,7 @@
 
 Short orientation for maintainers (human or model): *why* `appsvc` is shaped the
 way it is, plus the non-obvious mechanics you'd otherwise re-derive from scratch.
-Read this before touching `init.sls`, `lib/`, or the building-block contract.
+Read this before touching `edge.py`, `*.sls`, `lib/`, or the building-block contract.
 
 - `readme.md` — what appsvc is. `docs/usage/` — how to use it. `pillar.example` — the full pillar shape.
 - [GitHub issues](https://github.com/vvrein/appsvc/issues) — *live* open concerns / follow-ups.

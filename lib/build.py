@@ -2,7 +2,7 @@
 
 # build_plan(ctx): everything init.sls used to do between reading pillar and
 # emitting states - merge, expand and check every instance, then dispatch the
-# selected ones into a Plan (lib/plan.py). Plain Python, no Salt: init.sls builds
+# selected ones into a Plan (lib/plan.py). Plain Python, no Salt: edge.py builds
 # the ctx from the renderer's globals and emits the returned states; tests pass
 # a fake ctx.
 #
@@ -234,6 +234,7 @@ def build_plan(ctx):
     # itself runs for every instance so cross-instance scrape gathering and unit-name
     # checks stay correct.
     filter_spec = parse_filter(cfg("filter", ""))
+    has_filter = bool(filter_spec)
     if entry_stage is not None:
         if "stage" in filter_spec:
             raise ValueError("appsvc.{} cannot be combined with a 'stage:' clause in appsvc:filter".format(entry_stage))
@@ -260,7 +261,7 @@ def build_plan(ctx):
         blocks = {"docker"}
     if not selected and instances:
         if entry_stage is not None:
-            if cfg("filter"):
+            if has_filter:
                 log.warning("appsvc.%s with filter %r matched no instances; nothing to apply",
                             entry_stage, cfg("filter", ""))
             else:
@@ -432,10 +433,10 @@ def build_plan(ctx):
             raise ValueError("appsvc:instances:{}: {}".format(instance_name, exc)) from None
 
     # Salt exits non-zero for an SLS with no states, so `appsvc.<stage>` on a
-    # minion without instances in that stage would look failed. One no-op state
+    # minion without states in that stage would look failed. One no-op state
     # makes it a success. A filter that matched nothing stays empty (and
     # non-zero), as it does for plain `appsvc` (ADR 0031).
-    if entry_stage is not None and not selected and not cfg("filter"):
+    if entry_stage is not None and not plan.states and not has_filter:
         plan.add("test.nop", "appsvc_stage_{}_empty".format(entry_stage))
 
     return plan.states

@@ -8,9 +8,9 @@ Mutations: flip one comparison operator, flip one True/False, empty one
 requisite list (require=, watch=, onchanges=, onchanges_any=). Each mutant
 runs the tests that cover its file, with -x:
 
-- formula code (compat.py, init.sls, lib/, blocks/): every test file except
-  the helper-script ones; tests/test_emit.py only for init.sls and only with
-  APPSVC_SALT_IMAGE set (it renders through Salt in docker).
+- formula code (compat.py, edge.py, lib/, blocks/): every test file except
+  the helper-script ones; tests/test_emit.py only for edge.py / *.sls and only
+  with APPSVC_SALT_IMAGE set (it renders through Salt in docker).
 - a helper script files/scripts/<name>/<name>.py: tests/test_<name>.py, plus
   tests/test_scripts.py for the appsvc_* helpers.
 
@@ -36,7 +36,7 @@ import tempfile
 
 
 ROOT = Path(__file__).resolve().parents[1]
-FORMULA_PATTERNS = ("compat.py", "init.sls", "lib/*.py", "blocks/*.py")
+FORMULA_PATTERNS = ("compat.py", "edge.py", "lib/*.py", "blocks/*.py")
 SCRIPT_PATTERN = "files/scripts/*/*.py"
 EMIT_TEST = "tests/test_emit.py"
 COPY_IGNORE = shutil.ignore_patterns(".git", "__pycache__", ".pytest_cache", ".venv", "tools", "docs")
@@ -122,7 +122,7 @@ def suite_for(path):
         return tuple(t for t in suite if t in tests)
     script_tests = {f"tests/test_{p.stem}.py" for p in ROOT.glob(SCRIPT_PATTERN)} | {"tests/test_scripts.py"}
     suite = [t for t in tests if t not in script_tests and t != EMIT_TEST]
-    if path == Path("init.sls") and os.environ.get("APPSVC_SALT_IMAGE"):
+    if (path == Path("edge.py") or path.suffix == ".sls") and os.environ.get("APPSVC_SALT_IMAGE"):
         suite.append(EMIT_TEST)
     return tuple(suite)
 

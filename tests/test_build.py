@@ -891,6 +891,11 @@ def test_empty_stage_emits_one_nop_so_salt_exits_zero():
     # Salt exits non-zero for an SLS with no states; an empty stage is not a failure.
     assert _build({}, stage="infra") == [_nop("infra")]
     assert _build({"instances": {"shop": SHOP}}, stage="infra") == [_nop("infra")]
+    # Whitespace-only filter is "no filter", and a zero-state instance in the stage
+    # also yields one no-op so Salt still exits zero.
+    assert _build({"instances": {"shop": SHOP}, "filter": "   ; "}, stage="infra") == [_nop("infra")]
+    inert = {"install_dir": None, "stage": "infra", "logrotate": {"manage": False}}
+    assert _build({"instances": {"noop": inert}}, stage="infra") == [_nop("infra")]
     # A stage with instances, plain appsvc, and a filter matching nothing stay as they were.
     assert not any(s["state"] == "test.nop" for s in _build({"instances": {"shop": SHOP}}, stage="app"))
     assert _build({}) == []

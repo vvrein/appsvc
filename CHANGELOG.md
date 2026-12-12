@@ -50,7 +50,7 @@ recognises the old shape itself, which says more than a version number could.
 - **Runtime checkout fetch:** the `nvm`/`pyenv` `git.latest` checkout sets
   `force_fetch: true`, so an upstream branch rewritten by force-push (nvm's
   `head`) no longer fails the fetch and every state after it. `force_reset`
-  stays unset: local changes in the checkout are still never discarded.
+  stays `false`: local changes in the checkout are still never discarded.
 
 ### New: `stage` and `appsvc.<stage>` entrypoints
 
