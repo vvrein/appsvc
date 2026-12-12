@@ -47,6 +47,10 @@ recognises the old shape itself, which says more than a version number could.
   restored"` when a pending retest fails; `appsvc-acme --dry-run` compares
   domains as a set; `appsvc-rabbitmq --dry-run` prefixes planned actions with
   `"would: "`; all six `appsvc_*` helpers print their full summary in `--help`.
+- **Runtime checkout fetch:** the `nvm`/`pyenv` `git.latest` checkout sets
+  `force_fetch: true`, so an upstream branch rewritten by force-push (nvm's
+  `head`) no longer fails the fetch and every state after it. `force_reset`
+  stays unset: local changes in the checkout are still never discarded.
 
 ### Changed: stricter render checks from review #1
 

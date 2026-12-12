@@ -33,6 +33,7 @@
    "target": "/home/rt/.pyenv",
    "rev": "v2.4.0",
    "force_reset": false,
+   "force_fetch": true,
    "require": [
     {
      "pkg": "appsvc_rt_pyenv_build_pkgs"

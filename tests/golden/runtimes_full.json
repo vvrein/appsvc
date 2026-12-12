@@ -245,6 +245,7 @@
    "target": "/home/rt/.pyenv",
    "rev": "v2.4.0",
    "force_reset": false,
+   "force_fetch": true,
    "require": [
     {
      "user": "appsvc_rt_user"
@@ -341,6 +342,7 @@
    "target": "/home/rt/.nvm",
    "rev": "v0.40.1",
    "force_reset": false,
+   "force_fetch": true,
    "require": [
     {
      "user": "appsvc_rt_user"
