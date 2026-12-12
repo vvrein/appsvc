@@ -431,4 +431,11 @@ def build_plan(ctx):
             # A block's diagnostic names the entry (commands:<key>: ...); add the instance.
             raise ValueError("appsvc:instances:{}: {}".format(instance_name, exc)) from None
 
+    # Salt exits non-zero for an SLS with no states, so `appsvc.<stage>` on a
+    # minion without instances in that stage would look failed. One no-op state
+    # makes it a success. A filter that matched nothing stays empty (and
+    # non-zero), as it does for plain `appsvc` (ADR 0031).
+    if entry_stage is not None and not selected and not cfg("filter"):
+        plan.add("test.nop", "appsvc_stage_{}_empty".format(entry_stage))
+
     return plan.states

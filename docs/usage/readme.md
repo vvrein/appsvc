@@ -87,6 +87,9 @@ Must be literal (no `{pillar:...}`, no `{placeholders}`).
   further with `appsvc:filter` (`name:`, `preset:`, `block:`). Combining
   `appsvc.<stage>` with a `stage:` clause in `appsvc:filter` or with
   `_ci_deploy_docker_v1` fails the render.
+- A stage with no instances on the minion applies one no-op state
+  (`appsvc_stage_<stage>_empty`), so the run succeeds; Salt treats an SLS with
+  no states as a failure.
 - Unselected stages still run through Pass 1 (merge, expand, host-wide
   collision checks and `scrape_collect`), so applying `appsvc.monitoring` still
   gathers `scrape` jobs from `app` instances.

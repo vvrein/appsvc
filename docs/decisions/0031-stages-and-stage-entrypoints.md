@@ -64,5 +64,8 @@ a full monitoring stack.
   four stage `.sls` files are thin pyobjects wrappers. `lib/` and `blocks/`
   still never import Salt (ADR 0001).
 - An operator running `state.apply appsvc.bootstrap` on a minion with no
-  `bootstrap` instances gets an empty plan with a debug log (no spurious
-  warning unless an explicit `appsvc:filter` matched nothing).
+  `bootstrap` instances gets a debug log and one `test.nop`
+  (`appsvc_stage_bootstrap_empty`): Salt exits non-zero for an SLS with no
+  states (20 under salt-ssh), which would make an empty stage look failed to a
+  deploy script. With an explicit `appsvc:filter` that matched nothing the plan
+  stays empty: a warning and a non-zero exit, as for plain `appsvc`.

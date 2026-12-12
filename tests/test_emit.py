@@ -59,6 +59,15 @@ LOW_KEYS = ("state", "fun", "__id__", "__sls__", "__env__", "order")
 
 
 def _show_low_sls(tmp_path, sls="appsvc", appsvc=None, pillar=None):
+    result = _salt_call(tmp_path, ["state.show_low_sls", sls], appsvc, pillar)
+    out = result.stdout
+    assert result.returncode == 0 and "{" in out, result.stderr[-2000:] + out[-2000:]
+    low = json.loads(out[out.index("{"):])["local"]
+    assert isinstance(low, list), low          # a render error comes back as a list of strings
+    return low
+
+
+def _salt_call(tmp_path, args, appsvc=None, pillar=None):
     pillar_dir = tmp_path / "pillar"
     pillar_dir.mkdir(exist_ok=True)
     (tmp_path / "minion").write_text(MINION)
@@ -71,13 +80,9 @@ def _show_low_sls(tmp_path, sls="appsvc", appsvc=None, pillar=None):
          "-v", "{}:/etc/salt/minion:ro".format(tmp_path / "minion"),
          "-v", "{}:/srv/pillar:ro".format(pillar_dir),
          "-v", "{}:/srv/states/appsvc:ro".format(os.path.realpath(ROOT)),
-         IMAGE, "salt-call", "--local", "--out=json", "state.show_low_sls", sls],
+         IMAGE, "salt-call", "--local", "--out=json", *args],
         capture_output=True, text=True, timeout=300)
-    out = result.stdout
-    assert result.returncode == 0 and "{" in out, result.stderr[-2000:] + out[-2000:]
-    low = json.loads(out[out.index("{"):])["local"]
-    assert isinstance(low, list), low          # a render error comes back as a list of strings
-    return low
+    return result
 
 
 def _expected_chunk(entry):
@@ -143,3 +148,14 @@ def test_stage_sls_entrypoints_and_multi_sls_apply(tmp_path):
     assert "appsvc_rabbitmq_app_mq.internal_15672" in ids
     assert "appsvc_boot_cron_gc" in ids and "appsvc_shop_cron_gc" in ids
     assert not any(i.startswith("appsvc_vm_") or i.startswith("appsvc_db_") for i in ids)
+
+
+def test_empty_stage_apply_exits_zero(tmp_path):
+    # Salt exits non-zero for an SLS with no states; the stage's no-op keeps an
+    # empty stage from looking failed (ADR 0031).
+    staged = {"instances": {"shop": {"install_dir": None,
+                                     "cron": {"gc": {"schedule": "@daily", "cmd": "true"}}}}}
+    result = _salt_call(tmp_path, ["--retcode-passthrough", "state.apply", "appsvc.infra", "test=True"],
+                        appsvc=staged, pillar={})
+    assert result.returncode == 0, result.stderr[-2000:] + result.stdout[-2000:]
+    assert "appsvc_stage_infra_empty" in result.stdout

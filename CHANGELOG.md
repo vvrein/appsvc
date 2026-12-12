@@ -62,7 +62,9 @@ bundled monitoring presets (`vm*`, `vl*`, `vmauth`, `grafana`, `exporter_*`,
 `redis_check`, `rabbitmq_check`) now set `stage: monitoring`, which matters
 only to a stage entrypoint or a `stage:` filter. Under a stage entrypoint the
 rabbitmq endpoint state ID carries the stage
-(`appsvc_rabbitmq_<stage>_<host>_<port>`); see
+(`appsvc_rabbitmq_<stage>_<host>_<port>`), and a stage with no instances on
+the minion applies one `test.nop` (`appsvc_stage_<stage>_empty`) so the run
+exits 0; see
 [`stage`](docs/usage/readme.md#stage-and-appsvcstage) and
 [0031](docs/decisions/0031-stages-and-stage-entrypoints.md).
 

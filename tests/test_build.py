@@ -776,6 +776,10 @@ def test_user_group_null_falls_back_to_user_name_everywhere():
 
 # ── stages ────────────────────────────────────────────────────────────────────
 
+def _nop(stage):
+    return {"state": "test.nop", "id": "appsvc_stage_{}_empty".format(stage), "kwargs": {}}
+
+
 def _instance_ids(states, name):
     prefix = "appsvc_{}_".format(name)
     return [s["id"] for s in states if s["id"].startswith(prefix)]
@@ -817,7 +821,7 @@ def test_stage_layering_preset_override_and_null_reset():
     # appsvc:presets:vmagent overrides the bundled preset's stage
     states = _build({"instances": {"vm": VMAGENT}, "presets": {"vmagent": {"stage": "infra"}}}, stage="infra")
     assert _instance_ids(states, "vm")
-    assert _build({"instances": {"vm": VMAGENT}, "presets": {"vmagent": {"stage": "infra"}}}, stage="monitoring") == []
+    assert _build({"instances": {"vm": VMAGENT}, "presets": {"vmagent": {"stage": "infra"}}}, stage="monitoring") == [_nop("monitoring")]
 
 
 def test_stage_preserves_cross_stage_scrape_collection_and_collision_checks():
@@ -857,7 +861,7 @@ def test_stage_entrypoint_filter_combinations_and_logging():
 
     # empty stage logs debug (no warning) when no filter, warning when filter was given
     log_quiet = Log()
-    assert _build({"instances": {"shop": SHOP}}, log=log_quiet, stage="bootstrap") == []
+    assert _build({"instances": {"shop": SHOP}}, log=log_quiet, stage="bootstrap") == [_nop("bootstrap")]
     assert [lvl for lvl, _ in log_quiet.messages] == ["debug"]
     log_warn = Log()
     assert _build({"instances": {"shop": SHOP}, "filter": "name: nope"}, log=log_warn, stage="app") == []
@@ -881,3 +885,13 @@ def test_stage_entrypoint_qualifies_rabbitmq_endpoint_state_id():
                if s["id"].startswith("appsvc_rabbitmq_")]
     assert boot_ids == ["appsvc_rabbitmq_bootstrap_mq.internal_15672"]
     assert app_ids == ["appsvc_rabbitmq_app_mq.internal_15672"]
+
+
+def test_empty_stage_emits_one_nop_so_salt_exits_zero():
+    # Salt exits non-zero for an SLS with no states; an empty stage is not a failure.
+    assert _build({}, stage="infra") == [_nop("infra")]
+    assert _build({"instances": {"shop": SHOP}}, stage="infra") == [_nop("infra")]
+    # A stage with instances, plain appsvc, and a filter matching nothing stay as they were.
+    assert not any(s["state"] == "test.nop" for s in _build({"instances": {"shop": SHOP}}, stage="app"))
+    assert _build({}) == []
+    assert _build({"instances": {"shop": SHOP}, "filter": "name: nope"}, stage="app") == []
